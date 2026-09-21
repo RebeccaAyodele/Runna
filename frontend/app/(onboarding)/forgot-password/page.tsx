@@ -12,7 +12,7 @@ export default function ForgotPasswordPage() {
   return <AuthCard>
     <h1 className="font-heading text-[32px] font-bold leading-[38px] tracking-[-0.01em]">Forgot Password?</h1>
     <p className="mt-2 leading-6 text-runna-muted">
-      Enter the school email on your account and we&apos;ll send you a link to set a new password.
+      Enter the school email on your account and we&apos;ll send you a 6-digit verification code to reset your password.
     </p>
     <ForgotPasswordForm />
     <p className="mt-6 text-center text-sm text-runna-muted">

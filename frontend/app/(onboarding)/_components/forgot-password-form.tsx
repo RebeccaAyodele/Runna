@@ -25,6 +25,6 @@ export function ForgotPasswordForm() {
       error={state.fieldErrors.schoolEmail}
       icon={<MailIcon className="size-5" />}
     />
-    <SubmitButton pendingLabel="Sending…">Send Reset Link</SubmitButton>
+    <SubmitButton pendingLabel="Sending code…">Send Verification Code</SubmitButton>
   </form>;
 }

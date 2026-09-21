@@ -457,3 +457,116 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
         });
     }
 };
+
+// RESET PASSWORD
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const email = req.body.email || req.body.schoolEmail;
+        const { code, password } = req.body;
+
+        if (
+            typeof email !== 'string' || !email.trim() ||
+            typeof code !== 'string' || !code.trim() ||
+            typeof password !== 'string' || !password
+        ) {
+            res.status(400).json({
+                error: {
+                    message: 'Please provide email, 6-digit code, and new password.',
+                    code: 'MISSING_CREDENTIALS'
+                }
+            });
+            return;
+        }
+
+        const trimmedEmail = email.toLowerCase().trim();
+        const trimmedCode = code.trim();
+
+        if (!OTP_REGEX.test(trimmedCode)) {
+            res.status(400).json({
+                error: {
+                    message: 'Reset code must be 6 digits.',
+                    code: 'INVALID_CODE_FORMAT'
+                }
+            });
+            return;
+        }
+
+        if (password.length < 8) {
+            res.status(400).json({
+                error: {
+                    message: 'Password must be at least 8 characters long.',
+                    code: 'WEAK_PASSWORD'
+                }
+            });
+            return;
+        }
+
+        const passwordHash = await argon2.hash(password);
+
+        const result = await pool.query(
+            `UPDATE users 
+             SET password_hash = $1, 
+                 verification_code = NULL, 
+                 verification_code_expires_at = NULL, 
+                 is_verified = TRUE, 
+                 updated_at = NOW() 
+             WHERE LOWER(email) = LOWER($2) 
+               AND verification_code = $3 
+               AND verification_code_expires_at > NOW() 
+             RETURNING id, full_name, email, matric_number, phone, is_verified, avatar_url, created_at, updated_at;`,
+            [passwordHash, trimmedEmail, trimmedCode]
+        );
+
+        if (result.rowCount === 0) {
+            const existing = await findUserByEmail(trimmedEmail);
+            if (!existing) {
+                res.status(404).json({
+                    error: {
+                        message: 'User not found.',
+                        code: 'USER_NOT_FOUND'
+                    }
+                });
+                return;
+            }
+            res.status(400).json({
+                error: {
+                    message: 'Invalid or expired verification code. Please request a new one.',
+                    code: 'INVALID_OR_EXPIRED_CODE'
+                }
+            });
+            return;
+        }
+
+        const user = result.rows[0];
+        const jwtSecret = process.env.JWT_SECRET;
+        if (!jwtSecret) {
+            throw new Error('FATAL: JWT_SECRET is not set');
+        }
+
+        const token = jwt.sign(
+            {
+                userId: user.id,
+                fullName: user.full_name,
+                email: user.email,
+                matricNumber: user.matric_number
+            },
+            jwtSecret,
+            { expiresIn: '7d' }
+        );
+
+        res.status(200).json({
+            message: 'Password reset successfully!',
+            token,
+            user: formatUser(user)
+        });
+    } catch (error) {
+        console.error('resetPassword error:', error);
+        res.status(500).json({
+            error: {
+                message: 'Internal server error during password reset.',
+                code: 'INTERNAL_SERVER_ERROR'
+            }
+        });
+    }
+};
+

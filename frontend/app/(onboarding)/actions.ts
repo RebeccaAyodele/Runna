@@ -1,11 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { ApiError, requestPasswordReset, resendVerification, signIn, signUp, verifyEmail } from "@/lib/api";
+import { ApiError, requestPasswordReset, resendVerification, resetPassword, signIn, signUp, verifyEmail } from "@/lib/api";
 import { createSession } from "@/lib/session";
 import {
   collectFieldErrors,
   emptyFormState,
+  validateConfirmPassword,
   validateFullName,
   validateMatricNumber,
   validatePassword,
@@ -127,7 +128,6 @@ export async function requestPasswordResetAction(_previousState: FormState, form
   const fieldErrors = collectFieldErrors({ schoolEmail: validateSchoolEmail(schoolEmail) });
   if (Object.keys(fieldErrors).length > 0) return invalid(fieldErrors, values);
 
-  const confirmation = { ...emptyFormState, success: "If that email belongs to a Runna account, a reset link is on its way.", values };
   try {
     await requestPasswordReset(schoolEmail);
   } catch (error) {
@@ -135,7 +135,31 @@ export async function requestPasswordResetAction(_previousState: FormState, form
     // answer here would let anyone test which students are registered. Only a
     // genuine outage is worth reporting.
     if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) return toFormState(error, values);
-    return confirmation;
   }
-  return confirmation;
+  redirect(`/forgot-password/reset?email=${encodeURIComponent(schoolEmail)}`);
 }
+
+export async function resetPasswordAction(_previousState: FormState, formData: FormData): Promise<FormState> {
+  const schoolEmail = readField(formData, "schoolEmail").toLowerCase();
+  const code = readField(formData, "code");
+  const password = readSecret(formData, "password");
+  const confirmPassword = readSecret(formData, "confirmPassword");
+  const values = { schoolEmail };
+
+  const fieldErrors = collectFieldErrors({
+    schoolEmail: validateSchoolEmail(schoolEmail),
+    code: validateVerificationCode(code),
+    password: validatePassword(password),
+    confirmPassword: validateConfirmPassword(password, confirmPassword),
+  });
+  if (Object.keys(fieldErrors).length > 0) return invalid(fieldErrors, values);
+
+  try {
+    const { token } = await resetPassword({ schoolEmail, code, password });
+    await createSession(token);
+  } catch (error) {
+    return toFormState(error, values);
+  }
+  redirect(POST_SIGN_IN_REDIRECT);
+}
+
