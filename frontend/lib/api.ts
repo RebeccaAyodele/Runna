@@ -1,43 +1,6 @@
-/**
- * The only place in the frontend that talks to the Express backend.
- * Components and pages never call `fetch` directly — they go through a Server
- * Action, and the action calls one of the functions below.
- *
- * Auth endpoints consumed by the onboarding flow (see `/.docs` TDD § API):
- *
- *   POST /auth/signup              -> { user }         creates the account, emails a 6-digit code
- *   POST /auth/login               -> { user, token }  403 + code EMAIL_NOT_VERIFIED while unverified
- *   POST /auth/verify-email        -> { user, token }  consumes the code, account becomes usable
- *   POST /auth/resend-verification -> 204              re-sends the code
- *   POST /auth/forgot-password     -> 204              emails a reset link
- *
- * App endpoints consumed by the `(app)` route group:
- *
- *   GET  /tasks                    -> { tasks, nextCursor }  open tasks, proximity-sorted, paginated
- *   GET  /tasks/:id                -> { task }
- *   POST /tasks                    -> { task }
- *   POST /tasks/:id/claim          -> { task }   first-come; 409 TASK_ALREADY_CLAIMED if someone beat you
- *   POST /tasks/:id/complete       -> { task }   multipart, carries the proof photo
- *   POST /tasks/:id/confirm        -> { task }   releases the escrowed payment
- *   POST /tasks/:id/dispute        -> { task }   freezes the payout
- *   POST /ratings                  -> 201
- *   GET  /users/:id                -> { user, tasks }  public profile + rating history
- *
- * The backend returns the JWT in the JSON body rather than relying on its own
- * `Set-Cookie`: the API lives on a different origin to the frontend, so a
- * cookie it sets is a third-party cookie and gets dropped by default in most
- * browsers. Instead the Server Action reads `token` here and writes it as an
- * httpOnly cookie on the frontend's own origin (see `lib/session.ts`), which
- * keeps the token out of client-accessible JavaScript either way.
- *
- * Errors are expected as `{ error: { message, code?, fields? } }`; anything
- * that doesn't parse falls back to a status-appropriate message.
- */
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** How many tasks a feed page asks for. Kept here so the feed can't go unbounded. */
 export const TASK_PAGE_SIZE = 10;
 
 
@@ -45,10 +8,6 @@ const TRUST_TIERS = ["new", "established", "trusted"] as const;
 
 export type TrustTier = (typeof TRUST_TIERS)[number];
 
-/**
- * The full status set from the TDD. The frontend never derives one of these —
- * every transition is decided server-side and read back off the response.
- */
 const TASK_STATUSES = [
   "open",
   "claimed",
@@ -94,7 +53,12 @@ export type VerifyEmailInput = {
   code: string;
 };
 
-/** The poster/doer summary embedded in a task — not the full user record. */
+export type ResetPasswordInput = {
+  schoolEmail: string;
+  code: string;
+  password: string;
+};
+
 export type UserSummary = {
   id: string;
   fullName: string;
@@ -109,13 +73,10 @@ export type Task = {
   description: string;
   proofRequirement: string;
   status: TaskStatus;
-  /** What the poster set. */
   taskPrice: number;
-  /** Calculated by the backend from the distance — the poster never edits it. */
   transportEstimate: number;
   totalPrice: number;
   locationName: string | null;
-  /** Metres from the viewer; null when the backend has no location to compare. */
   distanceMeters: number | null;
   deadlineAt: string | null;
   createdAt: string;
@@ -124,11 +85,9 @@ export type Task = {
   confirmedAt: string | null;
   poster: UserSummary;
   doer: UserSummary | null;
-  /** Present once proof has been uploaded. */
   proofPhotoUrl: string | null;
 };
 
-/** One page of the feed. `nextCursor` is null on the last page. */
 export type TaskPage = {
   tasks: Task[];
   nextCursor: string | null;
@@ -156,11 +115,9 @@ export type TaskFeedQuery = {
   limit?: number;
 };
 
-/** Thrown for every non-2xx response and for transport failures (status 0). */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
-  /** Per-field messages keyed by form field name, when the backend sends them. */
   readonly fieldErrors: Record<string, string>;
 
   constructor(message: string, options: { status: number; code?: string | null; fieldErrors?: Record<string, string> }) {
@@ -219,9 +176,9 @@ function parseUser(value: unknown): User {
   const id = readString(value, "id");
   const fullName = readString(value, "fullName");
   const matricNumber = readString(value, "matricNumber");
-  const schoolEmail = readString(value, "schoolEmail");
-  const trustTier = TRUST_TIERS.find((tier) => tier === value.trustTier);
-  if (!id || !fullName || !matricNumber || !schoolEmail || !trustTier) {
+  const schoolEmail = readString(value, "schoolEmail") ?? "";
+  const trustTier = TRUST_TIERS.find((tier) => tier === value.trustTier) ?? "new";
+  if (!id || !fullName || !matricNumber || !trustTier) {
     throw new ApiError("Unexpected response from Runna. Try again.", { status: 502 });
   }
   return {
@@ -257,10 +214,6 @@ async function request(path: string, init: { method: string; body?: unknown; for
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
-
-  // `Content-Type` is deliberately left unset for multipart: the runtime has to
-  // append its own boundary, and setting it by hand produces a body the backend
-  // can't parse.
   const payload = init.formData ?? (init.body === undefined ? undefined : JSON.stringify(init.body));
 
   let response: Response;
@@ -301,19 +254,19 @@ export async function requestPasswordReset(schoolEmail: string): Promise<void> {
   await request("/auth/forgot-password", { method: "POST", body: { schoolEmail } });
 }
 
+export async function resetPassword(input: ResetPasswordInput): Promise<AuthResult> {
+  return parseAuthResult(await request("/auth/reset-password", { method: "POST", body: input }));
+}
+
 export async function getCurrentUser(token: string): Promise<User> {
   return parseUser(await request("/auth/me", { method: "GET", token }));
 }
 
-/* ------------------------------------------------------------------ *
- * Tasks, profiles, ratings and disputes
- * ------------------------------------------------------------------ */
+// Tasks, profiles, ratings and disputes
 
 function readNumber(source: Record<string, unknown>, key: string): number | null {
   const value = source[key];
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  // Postgres `numeric` columns come back as strings through node-postgres, so a
-  // money field arriving as "500.00" is the normal case, not a contract break.
   if (typeof value === "string" && value.trim().length > 0) {
     const parsed = Number(value);
     if (Number.isFinite(parsed)) return parsed;
@@ -331,28 +284,23 @@ function parseUserSummary(value: unknown): UserSummary {
   if (!isRecord(value)) throw new ApiError("Unexpected response from Runna. Try again.", { status: 502 });
   const id = readString(value, "id");
   const fullName = readString(value, "fullName");
-  const trustTier = TRUST_TIERS.find((tier) => tier === value.trustTier);
+  const trustTier = TRUST_TIERS.find((tier) => tier === value.trustTier) ?? "new";
   if (!id || !fullName || !trustTier) throw new ApiError("Unexpected response from Runna. Try again.", { status: 502 });
   return { id, fullName, trustTier, avatarUrl: readString(value, "avatarUrl"), avgRating: readNumber(value, "avgRating") };
 }
 
-/**
- * Shape-checked like `parseUser`. A task drives money and state transitions, so
- * a malformed one should fail loudly here rather than render as a card with a
- * blank price and an unknown status.
- */
 function parseTask(value: unknown): Task {
   if (!isRecord(value)) throw new ApiError("Unexpected response from Runna. Try again.", { status: 502 });
 
   const id = readString(value, "id");
   const title = readString(value, "title");
-  const proofRequirement = readString(value, "proofRequirement");
-  const status = TASK_STATUSES.find((candidate) => candidate === value.status);
+  const proofRequirement = readString(value, "proofRequirement") ?? "";
+  const status = TASK_STATUSES.find((candidate) => candidate.toLowerCase() === String(value.status).toLowerCase());
   const taskPrice = readNumber(value, "taskPrice");
-  const transportEstimate = readNumber(value, "transportEstimate");
+  const transportEstimate = readNumber(value, "transportEstimate") ?? 0;
   const createdAt = readIsoDate(value, "createdAt");
 
-  if (!id || !title || !proofRequirement || !status || taskPrice === null || transportEstimate === null || !createdAt) {
+  if (!id || !title || !status || taskPrice === null || transportEstimate === null || !createdAt) {
     throw new ApiError("Unexpected response from Runna. Try again.", { status: 502 });
   }
 
@@ -378,7 +326,6 @@ function parseTask(value: unknown): Task {
   };
 }
 
-/** Unwraps `{ task }` or a bare task object — both shapes are in the wild. */
 function parseTaskEnvelope(value: unknown): Task {
   if (isRecord(value) && isRecord(value.task)) return parseTask(value.task);
   return parseTask(value);
@@ -394,10 +341,6 @@ function parseTaskPage(value: unknown): TaskPage {
   return { tasks: parseTaskList(value.tasks ?? value.data), nextCursor: readString(value, "nextCursor") };
 }
 
-/**
- * The feed is always paginated — `limit` is sent on every call so an unbounded
- * list can't come back even if the backend's own default changes.
- */
 export async function listTasks(token: string, query: TaskFeedQuery = {}): Promise<TaskPage> {
   const params = new URLSearchParams({ limit: String(query.limit ?? TASK_PAGE_SIZE) });
   if (query.cursor) params.set("cursor", query.cursor);
@@ -421,15 +364,14 @@ export async function startTask(token: string, taskId: string): Promise<Task> {
   return parseTaskEnvelope(await request(`/tasks/${encodeURIComponent(taskId)}/start`, { method: "POST", token }));
 }
 
-/**
- * Completion carries the proof photo, so this one goes out as multipart rather
- * than JSON. The file never touches the frontend's own storage — it's forwarded
- * to the backend, which owns the Cloudinary credentials.
- */
 export async function completeTask(token: string, taskId: string, photo: File): Promise<Task> {
   const form = new FormData();
   form.append("photo", photo);
   return parseTaskEnvelope(await request(`/tasks/${encodeURIComponent(taskId)}/complete`, { method: "POST", formData: form, token }));
+}
+
+export async function completeTaskWithoutPhoto(token: string, taskId: string): Promise<Task> {
+  return parseTaskEnvelope(await request(`/tasks/${encodeURIComponent(taskId)}/complete`, { method: "POST", body: {}, token }));
 }
 
 export async function confirmTask(token: string, taskId: string): Promise<Task> {

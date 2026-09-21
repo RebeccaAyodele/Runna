@@ -12,9 +12,10 @@ import { RateTaskForm } from "../../_components/rate-task-form";
 import { StatusTimeline } from "../../_components/status-timeline";
 import { TaskActions, type ViewerRole } from "../../_components/task-actions";
 
+export const dynamic = "force-dynamic";
+
 type TaskPageProps = { params: Promise<{ id: string }> };
 
-/** Reporting a problem only makes sense while there's a payout to freeze. */
 const DISPUTABLE_STATUSES = new Set(["claimed", "in_progress", "completed"]);
 
 function roleFor(task: Task, userId: string): ViewerRole {
@@ -140,7 +141,12 @@ export default async function TaskPage({ params }: TaskPageProps) {
       </section>
 
       <section aria-label="Actions" className="mt-8 flex flex-col gap-3">
-        <TaskActions taskId={task.id} status={task.status} role={role} />
+        <TaskActions
+          taskId={task.id}
+          status={task.status}
+          role={role}
+          hasProofRequirement={Boolean(task.proofRequirement && task.proofRequirement.trim().length > 0)}
+        />
         {canDispute ? <DisputeSheet taskId={task.id} /> : null}
       </section>
 

@@ -62,6 +62,12 @@ export function validatePassword(value: string): string | null {
   return null;
 }
 
+export function validateConfirmPassword(password: string, confirmPassword: string): string | null {
+  if (confirmPassword.length === 0) return "Please confirm your password.";
+  if (password !== confirmPassword) return "Passwords don't match.";
+  return null;
+}
+
 /** Sign-in only checks presence — telling people *why* a password is wrong helps attackers. */
 export function validatePasswordPresence(value: string): string | null {
   return value.length === 0 ? "Enter your password." : null;

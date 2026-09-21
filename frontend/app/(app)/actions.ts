@@ -6,6 +6,7 @@ import {
   ApiError,
   claimTask,
   completeTask,
+  completeTaskWithoutPhoto,
   confirmTask,
   createTask,
   disputeTask,
@@ -184,6 +185,16 @@ export async function startTaskAction(taskId: string): Promise<ActionResult> {
 export async function confirmTaskAction(taskId: string): Promise<ActionResult> {
   try {
     await withSession((token) => confirmTask(token, taskId));
+  } catch (error) {
+    return toActionResult(error);
+  }
+  revalidateTask(taskId);
+  return { ok: true };
+}
+
+export async function completeWithoutProofAction(taskId: string): Promise<ActionResult> {
+  try {
+    await withSession((token) => completeTaskWithoutPhoto(token, taskId));
   } catch (error) {
     return toActionResult(error);
   }
