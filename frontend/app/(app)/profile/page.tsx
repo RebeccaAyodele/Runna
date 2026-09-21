@@ -6,6 +6,7 @@ import { HistoryTabs } from "@/app/(app)/_components/history-tabs";
 import { ProfileIdentity } from "@/app/(app)/_components/profile-identity";
 import { SignOutButton } from "@/app/(app)/_components/sign-out-button";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Your profile · Runna" };
 
 /**
@@ -40,13 +41,13 @@ export default async function ProfilePage() {
             },
           },
           {
-            id: "completed",
-            label: "Completed",
+            id: "runs",
+            label: "My Runs",
             tasks: profile.completed,
             perspective: "ran",
             empty: {
               title: "No runs yet",
-              copy: "Claim a task from the feed and it'll show up here once it's confirmed.",
+              copy: "Claim a task from the feed and it'll show up here.",
               action: { label: "Find a task", href: "/explore" },
             },
           },
