@@ -143,6 +143,21 @@ export const claimTask = async (taskId: string, runnerId: string): Promise<TaskD
     return await findTaskById(taskId);
 };
 
+export const startTask = async (taskId: string, runnerId: string): Promise<TaskDto | null> => {
+    const query = `
+        UPDATE tasks
+        SET status = 'in_progress', updated_at = NOW()
+        WHERE id = $1 
+          AND runner_id = $2 
+          AND LOWER(status) = 'claimed'
+        RETURNING id;
+    `;
+    const result = await pool.query(query, [taskId, runnerId]);
+    if (!result.rows[0]) return null;
+    return await findTaskById(taskId);
+};
+
+
 export const completeTask = async (taskId: string, runnerId: string, proofImageUrl?: string | null): Promise<TaskDto | null> => {
     const query = `
         UPDATE tasks
@@ -226,7 +241,7 @@ export const getCompletedTasksByRunner = async (runnerId: string, limit: number 
         FROM tasks t
         JOIN users u ON t.poster_id = u.id
         LEFT JOIN users r ON t.runner_id = r.id
-        WHERE t.runner_id = $1 AND LOWER(t.status) IN ('completed', 'confirmed')
+        WHERE t.runner_id = $1
         ORDER BY t.updated_at DESC
         LIMIT $2;
     `;

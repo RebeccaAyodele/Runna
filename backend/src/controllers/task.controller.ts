@@ -5,12 +5,14 @@ import {
     getOpenTasks,
     findTaskById,
     claimTask,
+    startTask,
     completeTask,
     confirmTask,
     disputeTask,
     cancelTask,
-    formatTask
+    formatTask,
 } from '../models/task.model.js';
+import { uploadImageToCloudinary } from '../services/upload.service.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -239,6 +241,8 @@ export const claimTaskHandler = async (req: AuthRequest, res: Response): Promise
             return;
         }
 
+
+
         const updatedTask = await claimTask(id, req.user.userId);
         if (!updatedTask) {
             res.status(409).json({
@@ -265,6 +269,44 @@ export const claimTaskHandler = async (req: AuthRequest, res: Response): Promise
     }
 };
 
+export const startTaskHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ error: { message: 'Unauthorized.', code: 'UNAUTHORIZED' } });
+            return;
+        }
+
+        const id = req.params.id as string;
+        if (!UUID_REGEX.test(id)) {
+            res.status(400).json({ error: { message: 'Invalid task ID format.', code: 'INVALID_ID' } });
+            return;
+        }
+
+        const task = await findTaskById(id);
+        if (!task) {
+            res.status(404).json({ error: { message: 'Task not found.', code: 'TASK_NOT_FOUND' } });
+            return;
+        }
+
+        if (!task.doer || task.doer.id !== req.user.userId) {
+            res.status(403).json({ error: { message: 'Only the assigned runner can start this task.', code: 'FORBIDDEN' } });
+            return;
+        }
+
+        if (task.status !== 'claimed') {
+            res.status(400).json({ error: { message: 'Task must be in claimed status to be started.', code: 'INVALID_TASK_STATUS' } });
+            return;
+        }
+
+        const updatedTask = await startTask(id, req.user.userId);
+        res.status(200).json({ message: 'Task started successfully!', task: updatedTask });
+    } catch (error) {
+        console.error('Error starting task:', error);
+        res.status(500).json({ error: { message: 'Internal server error starting task.', code: 'INTERNAL_SERVER_ERROR' } });
+    }
+};
+
+
 export const completeTaskHandler = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         if (!req.user) {
@@ -289,11 +331,26 @@ export const completeTaskHandler = async (req: AuthRequest, res: Response): Prom
             return;
         }
 
-        const proofImageUrl = typeof req.body.proofImageUrl === 'string'
-            ? req.body.proofImageUrl.trim()
-            : typeof req.body.proofPhotoUrl === 'string'
-                ? req.body.proofPhotoUrl.trim()
-                : null;
+        let proofImageUrl: string | null = null;
+
+        if (req.file) {
+            try {
+                proofImageUrl = await uploadImageToCloudinary(req.file.buffer, 'runna/proofs');
+            } catch (uploadError) {
+                console.error('Cloudinary upload error:', uploadError);
+                res.status(502).json({
+                    error: {
+                        message: 'Failed to upload proof image. Please try again.',
+                        code: 'UPLOAD_FAILED'
+                    }
+                });
+                return;
+            }
+        } else if (typeof req.body.proofImageUrl === 'string' && req.body.proofImageUrl.trim()) {
+            proofImageUrl = req.body.proofImageUrl.trim();
+        } else if (typeof req.body.proofPhotoUrl === 'string' && req.body.proofPhotoUrl.trim()) {
+            proofImageUrl = req.body.proofPhotoUrl.trim();
+        }
 
         const updatedTask = await completeTask(id, req.user.userId, proofImageUrl);
 
