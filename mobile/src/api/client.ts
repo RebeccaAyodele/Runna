@@ -1,8 +1,31 @@
+import Constants from 'expo-constants';
 import { getStoredToken } from '@/auth/storage';
 import type { ApiErrorPayload } from '@/types/api';
 
-const RAW_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000';
-export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
+function resolveApiBaseUrl(): string {
+  const raw = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000').replace(
+    /\/+$/,
+    '',
+  );
+
+  if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(raw)) {
+    return raw;
+  }
+
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    (Constants as unknown as { manifest2?: { extra?: { expoClient?: { hostUri?: string } } } })
+      .manifest2?.extra?.expoClient?.hostUri;
+
+  const devHost = hostUri?.split(':')[0];
+  if (devHost && devHost !== 'localhost' && devHost !== '127.0.0.1') {
+    return raw.replace(/localhost|127\.0\.0\.1/i, devHost);
+  }
+
+  return raw;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export class ApiError extends Error {
