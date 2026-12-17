@@ -2,38 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadMoreTasksAction } from "@/app/(app)/actions";
+import { StarIcon } from "@/components/icons";
 import type { Task } from "@/lib/api";
-import { TaskCard, TaskCardSkeleton } from "./task-card";
+import { isTaskUrgent, TaskCard, TaskCardSkeleton } from "./task-card";
 
-/**
- * The paginated list behind the feed.
- *
- * The first page is rendered on the server and handed in as a prop; this only
- * owns the pages appended after it. `cursor` always comes from the previous
- * response — the client never works out where it is in the list, so a task added
- * or claimed mid-scroll can't shift a page boundary underneath it.
- *
- * The button is the real control, and the observer just presses it when it scrolls
- * into view. That way keyboard and screen-reader users get a proper "Load more"
- * instead of a list that only grows if you can scroll it.
- */
+type FeedFilter = "all" | "top_pay" | "urgent" | "quick";
+
+const FILTERS: { key: FeedFilter; label: string; isStar?: boolean }[] = [
+  { key: "all", label: "All open" },
+  { key: "top_pay", label: "Top Pay", isStar: true },
+  { key: "urgent", label: "Urgent" },
+  { key: "quick", label: "Quick" },
+];
 
 type TaskFeedProps = {
   initialTasks: Task[];
   initialCursor: string | null;
-  /** Echoed into the next page request so paging stays inside the same search. */
   search: string;
 };
 
-export function TaskFeed({ initialTasks, initialCursor, search }: TaskFeedProps) {
+export function TaskFeed({
+  initialTasks,
+  initialCursor,
+  search,
+}: TaskFeedProps) {
   const [appended, setAppended] = useState<Task[]>([]);
   const [cursor, setCursor] = useState(initialCursor);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FeedFilter>("all");
 
-  // A revalidated feed arrives as a new `initialTasks` — after a claim, say. The
-  // appended pages were paged off the old list, so they're dropped rather than
-  // left to show a task twice.
   const [seed, setSeed] = useState(initialTasks);
   if (seed !== initialTasks) {
     setSeed(initialTasks);
@@ -46,8 +44,6 @@ export function TaskFeed({ initialTasks, initialCursor, search }: TaskFeedProps)
   const loadingRef = useRef(false);
 
   async function loadMore() {
-    // Both the observer and the button can fire; the ref is what stops the second
-    // one, since a state update hasn't landed yet when they arrive together.
     if (loadingRef.current || cursor === null) return;
     loadingRef.current = true;
     setLoading(true);
@@ -57,7 +53,7 @@ export function TaskFeed({ initialTasks, initialCursor, search }: TaskFeedProps)
       setAppended((current) => [...current, ...page.tasks]);
       setCursor(page.nextCursor);
     } catch {
-      setError("Couldn't load more tasks. Tap to try again.");
+      setError("Couldn't load more errands. Tap to try again.");
     } finally {
       loadingRef.current = false;
       setLoading(false);
@@ -68,49 +64,119 @@ export function TaskFeed({ initialTasks, initialCursor, search }: TaskFeedProps)
     const sentinel = sentinelRef.current;
     if (!sentinel || cursor === null) return;
 
-    // Fires a screen early so the next page is usually there by the time the
-    // bottom of the list is.
     const observer = new IntersectionObserver(
-      (entries) => { if (entries.some((entry) => entry.isIntersecting)) void loadMore(); },
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+      },
       { rootMargin: "400px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arms per page; `loadMore` reads the current cursor through the ref guard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursor, search]);
 
-  // Two pages can overlap if a task's position moved between requests, and React
-  // needs the keys to stay unique either way.
   const seen = new Set<string>();
-  const tasks = [...seed, ...appended].filter((task) => {
+  const allTasks = [...seed, ...appended].filter((task) => {
     if (seen.has(task.id)) return false;
     seen.add(task.id);
     return true;
   });
 
-  return <>
-    <ul className="flex flex-col gap-4">
-      {tasks.map((task) => <li key={task.id}>
-        <TaskCard task={task} />
-      </li>)}
-    </ul>
+  const tasks = allTasks.filter((t) => {
+    if (filter === "top_pay") return t.totalPrice >= 1500;
+    if (filter === "urgent") return isTaskUrgent(t.deadlineAt);
+    if (filter === "quick") return t.totalPrice < 1000;
+    return true;
+  });
 
-    {loading ? <div className="mt-4 flex flex-col gap-4">
-      <TaskCardSkeleton />
-      <TaskCardSkeleton />
-    </div> : null}
+  return (
+    <>
+      {/* Filter Chips */}
+      <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
+        {FILTERS.map((f) => {
+          const selected = filter === f.key;
+          const isYellowActive = selected && f.isStar;
+          return (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                isYellowActive
+                  ? "border-runna-yellow bg-runna-yellow-soft text-runna-yellow-text"
+                  : selected
+                    ? "border-runna-blue bg-runna-blue text-white"
+                    : "border-[#D5E4F0] bg-white text-runna-slate hover:border-runna-blue/40"
+              }`}
+            >
+              {f.isStar ? (
+                <StarIcon className="size-3.5 text-amber-500" filled />
+              ) : null}
+              {f.label}
+            </button>
+          );
+        })}
+      </div>
 
-    {error ? <p role="alert" className="mt-4 text-center text-sm text-runna-danger">{error}</p> : null}
+      {tasks.length === 0 ? (
+        <div className="rounded-[20px] border border-runna-outline bg-white p-8 text-center">
+          <p className="font-heading text-lg font-bold text-runna-ink">
+            No errands match this filter
+          </p>
+          <p className="mt-1 text-sm text-runna-muted">
+            Switch back to All open to see every available campus errand.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilter("all")}
+            className="mt-4 rounded-2xl bg-runna-blue px-5 py-2.5 text-sm font-bold text-white"
+          >
+            Show all open
+          </button>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {tasks.map((task) => (
+            <li key={task.id}>
+              <TaskCard task={task} />
+            </li>
+          ))}
+        </ul>
+      )}
 
-    {cursor !== null ? <div ref={sentinelRef} className="mt-6 flex justify-center">
-      <button
-        type="button"
-        onClick={() => { void loadMore(); }}
-        disabled={loading}
-        className="rounded-xl border border-runna-outline bg-white px-6 py-3 text-sm font-semibold tracking-[0.02em] text-runna-blue transition-colors hover:bg-runna-blue-soft disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
-      >{loading ? "Loading…" : "Load more tasks"}</button>
-    </div> : null}
+      {loading ? (
+        <div className="mt-3 flex flex-col gap-3">
+          <TaskCardSkeleton />
+          <TaskCardSkeleton />
+        </div>
+      ) : null}
 
-    {cursor === null && tasks.length > 0 ? <p className="mt-6 text-center text-sm text-runna-muted">That&rsquo;s everything nearby right now.</p> : null}
-  </>;
+      {error ? (
+        <p role="alert" className="mt-4 text-center text-sm text-runna-danger">
+          {error}
+        </p>
+      ) : null}
+
+      {cursor !== null ? (
+        <div ref={sentinelRef} className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              void loadMore();
+            }}
+            disabled={loading}
+            className="rounded-full border border-runna-outline bg-white px-6 py-2.5 text-sm font-semibold text-runna-blue transition-colors hover:bg-runna-blue-mist disabled:opacity-60"
+          >
+            {loading ? "Loading…" : "Load more errands"}
+          </button>
+        </div>
+      ) : null}
+
+      {cursor === null && tasks.length > 0 ? (
+        <p className="mt-6 text-center text-sm text-runna-muted">
+          That&rsquo;s everything open on campus right now.
+        </p>
+      ) : null}
+    </>
+  );
 }
