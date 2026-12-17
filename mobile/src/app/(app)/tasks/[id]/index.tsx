@@ -1,16 +1,18 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Camera,
+  Check,
   Clock,
   Flag,
-  MapPin,
+  MoreVertical,
   ShieldCheck,
+  Star,
+  XCircle,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,14 +20,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
+import { RouteTrack } from '@/components/RouteTrack';
 import { StatusTimeline } from '@/components/StatusTimeline';
-import { StatusBadge } from '@/components/ui/Badge';
+import { BottomSheetModal } from '@/components/ui/BottomSheetModal';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { ErrorState, LoadingState } from '@/components/ui/ScreenStates';
 import {
@@ -49,13 +51,33 @@ import {
   formatNaira,
   formatRelativeTime,
 } from '@/utils/format';
+import { triggerSuccessHaptic } from '@/utils/haptics';
+import { STATUS_META } from '@/utils/task-status';
+
+const TIER_SHORT: Record<string, string> = {
+  new: 'New',
+  established: 'Established',
+  trusted: 'Trusted',
+};
+
+function parseRouteStops(locationName: string): { from: string; to: string | null } {
+  const parts = locationName.split(/\s*(?:→|->| to )\s*/i).filter(Boolean);
+  if (parts.length >= 2) {
+    return { from: parts[0], to: parts.slice(1).join(' → ') };
+  }
+  return { from: locationName, to: null };
+}
 
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { isConnected } = useNetworkStatus();
+
   const [actionError, setActionError] = useState<string | null>(null);
+  const [claimSheetOpen, setClaimSheetOpen] = useState(false);
+  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
 
   const taskQuery = useTaskDetail(id);
   const claimMutation = useClaimTask();
@@ -75,7 +97,12 @@ export default function TaskDetailScreen() {
 
   const task = taskQuery.data;
 
-  const runAction = async (fn: () => Promise<unknown>) => {
+  const stops = useMemo(
+    () => parseRouteStops(task?.locationName ?? ''),
+    [task?.locationName]
+  );
+
+  const runAction = async (fn: () => Promise<unknown>, celebrate = false) => {
     setActionError(null);
     if (!isConnected) {
       setActionError('You are offline. Reconnect to update this errand.');
@@ -83,62 +110,32 @@ export default function TaskDetailScreen() {
     }
     try {
       await fn();
+      if (celebrate) triggerSuccessHaptic();
     } catch (error) {
       setActionError(
-        error instanceof Error ? error.message : 'Action failed. Please try again.'
+        error instanceof Error
+          ? error.message
+          : 'Action failed. Please try again.'
       );
     }
   };
 
-  const handleCancel = () => {
-    if (!task) return;
-    Alert.alert(
-      'Cancel this errand?',
-      'Open errands can be cancelled before a runner claims them.',
-      [
-        { text: 'Keep errand', style: 'cancel' },
-        {
-          text: 'Cancel errand',
-          style: 'destructive',
-          onPress: () => void runAction(() => cancelMutation.mutateAsync({ taskId: task.id })),
-        },
-      ]
-    );
-  };
-
-  const handleDispute = () => {
-    if (!task) return;
-    Alert.alert(
-      'Report a dispute?',
-      'This flags the errand for support review.',
-      [
-        { text: 'Never mind', style: 'cancel' },
-        {
-          text: 'Open dispute',
-          style: 'destructive',
-          onPress: () => void runAction(() => disputeMutation.mutateAsync({ taskId: task.id })),
-        },
-      ]
-    );
-  };
-
   if (taskQuery.isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <View style={[styles.loadingRoot, { paddingTop: insets.top }]}>
         <LoadingState label="Loading errand details…" />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (taskQuery.isError || !task) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.header}>
+      <View style={[styles.loadingRoot, { paddingTop: insets.top + 8 }]}>
+        <View style={styles.errorTopBar}>
           <Pressable
             onPress={() => router.back()}
-            style={styles.backButton}
+            style={styles.errorBackBtn}
             accessibilityLabel="Go back"
-            hitSlop={8}
           >
             <ArrowLeft size={20} color={RunnaColors.ink} />
           </Pressable>
@@ -147,394 +144,676 @@ export default function TaskDetailScreen() {
           message={taskQuery.error?.message ?? 'Errand not found.'}
           onRetry={() => void taskQuery.refetch()}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   const isPoster = user?.id === task.poster.id;
   const isDoer = Boolean(user?.id && task.doer?.id === user.id);
+  const canCancel = isPoster && task.status === 'open';
   const canDispute =
     (isPoster || isDoer) &&
     (task.status === 'claimed' ||
       task.status === 'in_progress' ||
       task.status === 'completed');
+  const hasOverflowActions = canCancel || canDispute;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityLabel="Go back"
-          hitSlop={8}
-        >
-          <ArrowLeft size={20} color={RunnaColors.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Errand details</Text>
-        <StatusBadge status={task.status} />
-      </View>
-
+    <View style={styles.root}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        style={styles.scrollBg}
+        contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
             refreshing={taskQuery.isRefetching}
             onRefresh={() => void taskQuery.refetch()}
-            tintColor={RunnaColors.blue}
+            tintColor="#FFFFFF"
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <FormAlert message={actionError} />
-
-        <Card style={styles.card}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{task.title}</Text>
-            <View style={styles.priceBadge}>
-              <Text style={styles.priceText}>{formatNaira(task.totalPrice)}</Text>
-            </View>
+        {/* Cerulean Sky Visual Route Hero */}
+        <View
+          style={[
+            styles.hero,
+            { paddingTop: Math.max(insets.top + 6, 18) },
+          ]}
+        >
+          <View style={styles.navRow}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.heroIconBtn}
+              accessibilityLabel="Go back"
+              hitSlop={8}
+            >
+              <ArrowLeft size={20} color="#FFFFFF" />
+            </Pressable>
+            <Text style={styles.navTitle}>Task Details</Text>
+            {hasOverflowActions ? (
+              <Pressable
+                onPress={() => setMenuSheetOpen(true)}
+                style={styles.heroIconBtn}
+                accessibilityLabel="More options"
+                hitSlop={8}
+              >
+                <MoreVertical size={20} color="#FFFFFF" />
+              </Pressable>
+            ) : (
+              <View style={styles.heroIconSpacer} />
+            )}
           </View>
 
-          <View style={styles.metaStack}>
-            <View style={styles.metaRow}>
-              <MapPin size={16} color={RunnaColors.blue} />
-              <Text style={styles.metaText}>{task.locationName}</Text>
-            </View>
+          <View style={styles.priceDeadlineRow}>
+            <Text style={styles.heroMoney}>{formatNaira(task.totalPrice)}</Text>
             {task.deadlineAt ? (
-              <View style={styles.metaRow}>
-                <Clock size={16} color={RunnaColors.coral} />
-                <Text style={styles.metaText}>
-                  Due {formatDeadline(task.deadlineAt)}
+              <View style={styles.deadlinePill}>
+                <Clock size={14} color="#FFFFFF" />
+                <Text style={styles.deadlinePillText}>
+                  {formatDeadline(task.deadlineAt)}
                 </Text>
+              </View>
+            ) : (
+              <View style={styles.flexiblePill}>
+                <Text style={styles.flexiblePillText}>Flexible time</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.routeBox}>
+            <RouteTrack variant="onHero" />
+            <View style={styles.stopsRow}>
+              <Text style={styles.stopText} numberOfLines={1}>
+                A · {stops.from}
+              </Text>
+              {stops.to ? (
+                <Text style={[styles.stopText, styles.stopRight]} numberOfLines={1}>
+                  B · {stops.to}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        </View>
+
+        {/* Rising Pure White Sheet */}
+        <View style={styles.risingSheet}>
+          <StatusTimeline task={task} />
+
+          <FormAlert message={actionError} />
+
+          <View style={styles.textBlock}>
+            <Text style={styles.taskTitle}>{task.title}</Text>
+            <Text style={styles.taskBody}>{task.description}</Text>
+          </View>
+
+          {task.proofRequirement ? (
+            <View style={styles.proofCallout}>
+              <Camera size={19} color={RunnaColors.sky} style={styles.proofIcon} />
+              <View style={styles.proofTextCol}>
+                <Text style={styles.proofTitle}>Proof required</Text>
+                <Text style={styles.proofDesc}>{task.proofRequirement}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {task.proofPhotoUrl ? (
+            <View style={styles.proofPhotoBlock}>
+              <View style={styles.proofPhotoHeader}>
+                <ShieldCheck size={17} color={RunnaColors.successText} />
+                <Text style={styles.proofPhotoLabel}>Submitted proof photo</Text>
+              </View>
+              <Image
+                source={{ uri: task.proofPhotoUrl }}
+                style={styles.proofImage}
+                contentFit="cover"
+              />
+            </View>
+          ) : null}
+
+          {/* Requester & Runner */}
+          <View style={styles.peopleStack}>
+            <View style={styles.personCard}>
+              <View style={styles.personLeft}>
+                <Avatar
+                  name={task.poster.fullName}
+                  uri={task.poster.avatarUrl}
+                  size={42}
+                />
+                <View style={styles.personMeta}>
+                  <Text style={styles.personName}>
+                    {task.poster.fullName}
+                    {isPoster ? ' (You)' : ''}
+                  </Text>
+                  <View style={styles.verifiedRow}>
+                    <Check size={12} color={RunnaColors.sky} strokeWidth={3} />
+                    <Text style={styles.verifiedText}>
+                      Verified OAU student · {formatRelativeTime(task.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.tierBadge}>
+                <Star size={11} color="#D97706" fill="#FFC107" />
+                <Text style={styles.tierBadgeText}>
+                  {TIER_SHORT[task.poster.trustTier] ?? 'New'}
+                </Text>
+              </View>
+            </View>
+
+            {task.doer ? (
+              <View style={styles.personCard}>
+                <View style={styles.personLeft}>
+                  <Avatar
+                    name={task.doer.fullName}
+                    uri={task.doer.avatarUrl}
+                    size={42}
+                  />
+                  <View style={styles.personMeta}>
+                    <Text style={styles.personName}>
+                      {task.doer.fullName}
+                      {isDoer ? ' (You)' : ''}
+                    </Text>
+                    <Text style={styles.runnerRoleText}>Assigned runner</Text>
+                  </View>
+                </View>
               </View>
             ) : null}
           </View>
-
-          <View style={styles.divider} />
-
-          <Text style={styles.sectionLabel}>Description</Text>
-          <Text style={styles.bodyText}>{task.description}</Text>
-
-          {task.proofRequirement ? (
-            <>
-              <Text style={styles.sectionLabel}>Required proof</Text>
-              <View style={styles.proofReqBox}>
-                <Camera size={16} color={RunnaColors.blue} />
-                <Text style={styles.proofReqText}>{task.proofRequirement}</Text>
-              </View>
-            </>
-          ) : null}
-        </Card>
-
-        <Card style={styles.card}>
-          <Text style={styles.sectionTitle}>Progress</Text>
-          <StatusTimeline task={task} />
-        </Card>
-
-        {task.proofPhotoUrl ? (
-          <Card style={styles.card}>
-            <View style={styles.proofHeader}>
-              <ShieldCheck size={18} color={RunnaColors.success} />
-              <Text style={styles.sectionTitle}>Submitted proof</Text>
-            </View>
-            <Image
-              source={{ uri: task.proofPhotoUrl }}
-              style={styles.proofImage}
-              contentFit="cover"
-            />
-          </Card>
-        ) : null}
-
-        <Card style={styles.card}>
-          <Text style={styles.sectionTitle}>People</Text>
-          <View style={styles.personRow}>
-            <Avatar
-              name={task.poster.fullName}
-              uri={task.poster.avatarUrl}
-              size={38}
-            />
-            <View style={styles.personInfo}>
-              <Text style={styles.personName}>
-                {task.poster.fullName}
-                {isPoster ? ' (You)' : ''}
-              </Text>
-              <Text style={styles.personRole}>
-                Poster · {formatRelativeTime(task.createdAt)}
-              </Text>
-            </View>
-          </View>
-
-          {task.doer ? (
-            <View style={[styles.personRow, styles.personSpacer]}>
-              <Avatar
-                name={task.doer.fullName}
-                uri={task.doer.avatarUrl}
-                size={38}
-              />
-              <View style={styles.personInfo}>
-                <Text style={styles.personName}>
-                  {task.doer.fullName}
-                  {isDoer ? ' (You)' : ''}
-                </Text>
-                <Text style={styles.personRole}>Assigned runner</Text>
-              </View>
-            </View>
-          ) : null}
-        </Card>
-
-        {/* Role-based lifecycle actions */}
-        <View style={styles.actionsBlock}>
-          {task.status === 'open' && !isPoster ? (
-            <Button
-              title="Claim this errand"
-              onPress={() =>
-                void runAction(() => claimMutation.mutateAsync({ taskId: task.id }))
-              }
-              loading={claimMutation.isPending}
-              disabled={isMutating || !isConnected}
-            />
-          ) : null}
-
-          {task.status === 'open' && isPoster ? (
-            <Button
-              title="Cancel errand"
-              variant="outline"
-              onPress={handleCancel}
-              loading={cancelMutation.isPending}
-              disabled={isMutating || !isConnected}
-            />
-          ) : null}
-
-          {task.status === 'claimed' && isDoer ? (
-            <Button
-              title="Start errand"
-              variant="secondary"
-              onPress={() =>
-                void runAction(() => startMutation.mutateAsync({ taskId: task.id }))
-              }
-              loading={startMutation.isPending}
-              disabled={isMutating || !isConnected}
-            />
-          ) : null}
-
-          {task.status === 'in_progress' && isDoer ? (
-            task.proofRequirement.trim().length > 0 ? (
-              <Button
-                title="I’m done — upload proof"
-                onPress={() =>
-                  router.push({
-                    pathname: '/(app)/tasks/[id]/proof',
-                    params: { id: task.id },
-                  })
-                }
-                disabled={isMutating || !isConnected}
-              />
-            ) : (
-              <Button
-                title="Mark as completed"
-                onPress={() =>
-                  void runAction(() =>
-                    completeMutation.mutateAsync({ taskId: task.id })
-                  )
-                }
-                loading={completeMutation.isPending}
-                disabled={isMutating || !isConnected}
-              />
-            )
-          ) : null}
-
-          {task.status === 'completed' && isPoster ? (
-            <Button
-              title="Confirm completion"
-              onPress={() =>
-                void runAction(() =>
-                  confirmMutation.mutateAsync({ taskId: task.id })
-                )
-              }
-              loading={confirmMutation.isPending}
-              disabled={isMutating || !isConnected}
-            />
-          ) : null}
-
-          {canDispute ? (
-            <Pressable
-              onPress={handleDispute}
-              disabled={isMutating || !isConnected}
-              style={styles.disputeLink}
-            >
-              <Flag size={14} color={RunnaColors.danger} />
-              <Text style={styles.disputeText}>Report a dispute</Text>
-            </Pressable>
-          ) : null}
         </View>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Sticky Thumb-Zone Bottom Action Bar */}
+      <View
+        style={[
+          styles.stickyDock,
+          { paddingBottom: Math.max(insets.bottom + 8, 14) },
+        ]}
+      >
+        {task.status === 'open' && !isPoster ? (
+          <Button
+            title={`Claim this run · ${formatNaira(task.totalPrice)}`}
+            onPress={() => setClaimSheetOpen(true)}
+            loading={claimMutation.isPending}
+            disabled={isMutating || !isConnected}
+            style={styles.fullBtn}
+          />
+        ) : task.status === 'claimed' && isDoer ? (
+          <Button
+            title="Start errand now"
+            onPress={() =>
+              void runAction(
+                () => startMutation.mutateAsync({ taskId: task.id }),
+                true
+              )
+            }
+            loading={startMutation.isPending}
+            disabled={isMutating || !isConnected}
+            style={styles.fullBtn}
+          />
+        ) : task.status === 'in_progress' && isDoer ? (
+          task.proofRequirement.trim().length > 0 ? (
+            <Button
+              title="Upload proof to complete"
+              onPress={() =>
+                router.push(`/(app)/tasks/${task.id}/proof` as Href)
+              }
+              disabled={isMutating || !isConnected}
+              style={styles.fullBtn}
+            />
+          ) : (
+            <Button
+              title="Mark as completed"
+              onPress={() =>
+                void runAction(
+                  () => completeMutation.mutateAsync({ taskId: task.id }),
+                  true
+                )
+              }
+              loading={completeMutation.isPending}
+              disabled={isMutating || !isConnected}
+              style={styles.fullBtn}
+            />
+          )
+        ) : task.status === 'completed' && isPoster ? (
+          <Button
+            title="Confirm & complete"
+            onPress={() =>
+              void runAction(
+                () => confirmMutation.mutateAsync({ taskId: task.id }),
+                true
+              )
+            }
+            loading={confirmMutation.isPending}
+            disabled={isMutating || !isConnected}
+            style={styles.fullBtn}
+          />
+        ) : (
+          <View style={styles.passiveDockNote}>
+            <Text style={styles.passiveDockTitle}>
+              {STATUS_META[task.status].label}
+            </Text>
+            <Text style={styles.passiveDockHint}>
+              {STATUS_META[task.status].hint}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Claim Confirmation Bottom Sheet */}
+      <BottomSheetModal
+        visible={claimSheetOpen}
+        onClose={() => setClaimSheetOpen(false)}
+      >
+        <Text style={styles.sheetTitle}>Claim this errand?</Text>
+        <View style={styles.sheetSummary}>
+          <Text style={styles.sheetRoute}>{task.locationName}</Text>
+          <Text style={styles.sheetMeta}>
+            Reward: {formatNaira(task.totalPrice)}
+            {task.deadlineAt ? ` · Due ${formatDeadline(task.deadlineAt)}` : ''}
+          </Text>
+        </View>
+        <View style={styles.sheetButtons}>
+          <Button
+            title="Cancel"
+            variant="outline"
+            onPress={() => setClaimSheetOpen(false)}
+            style={styles.sheetCancelBtn}
+          />
+          <Button
+            title="Confirm & claim"
+            onPress={() => {
+              setClaimSheetOpen(false);
+              void runAction(
+                () => claimMutation.mutateAsync({ taskId: task.id }),
+                true
+              );
+            }}
+            loading={claimMutation.isPending}
+            style={styles.sheetConfirmBtn}
+          />
+        </View>
+      </BottomSheetModal>
+
+      {/* Overflow Actions Bottom Sheet (Cancel / Dispute) */}
+      <BottomSheetModal
+        visible={menuSheetOpen}
+        onClose={() => setMenuSheetOpen(false)}
+      >
+        <Text style={styles.sheetTitle}>Errand options</Text>
+        {canCancel ? (
+          <Pressable
+            onPress={() => {
+              setMenuSheetOpen(false);
+              void runAction(() =>
+                cancelMutation.mutateAsync({ taskId: task.id })
+              );
+            }}
+            style={styles.sheetOptionRow}
+          >
+            <XCircle size={19} color={RunnaColors.danger} />
+            <View style={styles.sheetOptionTextCol}>
+              <Text style={styles.sheetOptionDanger}>Cancel this errand</Text>
+              <Text style={styles.sheetOptionSub}>
+                Removes this open errand from the campus feed
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
+        {canDispute ? (
+          <Pressable
+            onPress={() => {
+              setMenuSheetOpen(false);
+              void runAction(() =>
+                disputeMutation.mutateAsync({ taskId: task.id })
+              );
+            }}
+            style={styles.sheetOptionRow}
+          >
+            <Flag size={19} color={RunnaColors.danger} />
+            <View style={styles.sheetOptionTextCol}>
+              <Text style={styles.sheetOptionDanger}>Report a dispute</Text>
+              <Text style={styles.sheetOptionSub}>
+                Flags this errand for Runna support review
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
+        <Button
+          title="Close"
+          variant="outline"
+          onPress={() => setMenuSheetOpen(false)}
+        />
+      </BottomSheetModal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  root: {
+    flex: 1,
+    backgroundColor: RunnaColors.surface,
+  },
+  loadingRoot: {
     flex: 1,
     backgroundColor: RunnaColors.paper,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: RunnaSpacing.lg,
-    paddingVertical: RunnaSpacing.sm + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: RunnaColors.outline,
-    gap: RunnaSpacing.sm,
+  errorTopBar: {
+    paddingHorizontal: RunnaSpacing.xl,
   },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  errorBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: RunnaColors.surface,
-    borderWidth: 1,
-    borderColor: RunnaColors.outline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
+  scrollBg: {
     flex: 1,
-    fontFamily: RunnaFonts.heading,
-    fontSize: 18,
-    color: RunnaColors.ink,
+    backgroundColor: RunnaColors.sky,
   },
-  scroll: {
-    padding: RunnaSpacing.lg,
-    gap: RunnaSpacing.md,
-    paddingBottom: RunnaSpacing.xxl,
+  scrollContent: {
+    flexGrow: 1,
   },
-  card: {
-    gap: RunnaSpacing.sm + 2,
+  hero: {
+    backgroundColor: RunnaColors.sky,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingBottom: 24,
+    gap: 16,
   },
-  titleRow: {
+  navRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: RunnaSpacing.sm,
   },
-  title: {
-    flex: 1,
-    fontFamily: RunnaFonts.heading,
-    fontSize: 20,
-    color: RunnaColors.ink,
-    lineHeight: 26,
+  heroIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  priceBadge: {
-    backgroundColor: RunnaColors.coralSoft,
+  heroIconSpacer: {
+    width: 40,
+    height: 40,
+  },
+  navTitle: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 15.5,
+    color: '#FFFFFF',
+  },
+  priceDeadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  heroMoney: {
+    fontFamily: RunnaFonts.headingExtraBold,
+    fontSize: 36,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.6,
+  },
+  deadlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: RunnaColors.coral,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RunnaRadii.full,
   },
-  priceText: {
-    fontFamily: RunnaFonts.heading,
-    fontSize: 16,
-    color: RunnaColors.coral,
+  deadlinePillText: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 12.5,
+    color: '#FFFFFF',
   },
-  metaStack: {
+  flexiblePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RunnaRadii.full,
+  },
+  flexiblePillText: {
+    fontFamily: RunnaFonts.bodySemiBold,
+    fontSize: 12.5,
+    color: '#FFFFFF',
+  },
+  routeBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 6,
   },
-  metaRow: {
+  stopsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  stopText: {
+    flex: 1,
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 13,
+    color: '#FFFFFF',
+  },
+  stopRight: {
+    textAlign: 'right',
+  },
+  risingSheet: {
+    flex: 1,
+    backgroundColor: RunnaColors.surface,
+    borderTopLeftRadius: RunnaRadii.xl,
+    borderTopRightRadius: RunnaRadii.xl,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingTop: 22,
+    paddingBottom: 32,
+    gap: 18,
+  },
+  textBlock: {
     gap: 8,
   },
-  metaText: {
-    flex: 1,
-    fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 14,
-    color: RunnaColors.slate,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: RunnaColors.outline,
-    marginVertical: RunnaSpacing.xs,
-  },
-  sectionTitle: {
+  taskTitle: {
     fontFamily: RunnaFonts.heading,
-    fontSize: 16,
+    fontSize: 21,
     color: RunnaColors.ink,
+    lineHeight: 27,
   },
-  sectionLabel: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 12,
-    color: RunnaColors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  bodyText: {
+  taskBody: {
     fontFamily: RunnaFonts.body,
-    fontSize: 15,
-    color: RunnaColors.ink,
-    lineHeight: 22,
+    fontSize: 15.5,
+    color: RunnaColors.slate,
+    lineHeight: 23,
   },
-  proofReqBox: {
+  proofCallout: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: RunnaSpacing.sm,
-    backgroundColor: RunnaColors.blueMist,
-    borderRadius: RunnaRadii.md,
-    padding: RunnaSpacing.md,
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: RunnaColors.skySoft,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: RunnaColors.aqua,
+    borderRadius: 16,
+    padding: 14,
   },
-  proofReqText: {
+  proofIcon: {
+    marginTop: 2,
+  },
+  proofTextCol: {
     flex: 1,
-    fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 14,
-    color: RunnaColors.ink,
+    gap: 2,
   },
-  proofHeader: {
+  proofTitle: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14,
+    color: RunnaColors.sky,
+  },
+  proofDesc: {
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 13.5,
+    color: RunnaColors.ink,
+    lineHeight: 19,
+  },
+  proofPhotoBlock: {
+    gap: 10,
+  },
+  proofPhotoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+  },
+  proofPhotoLabel: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14,
+    color: RunnaColors.successText,
   },
   proofImage: {
     width: '100%',
     height: 220,
-    borderRadius: RunnaRadii.md,
+    borderRadius: 16,
     backgroundColor: RunnaColors.surfaceMuted,
   },
-  personRow: {
+  peopleStack: {
+    gap: 10,
+  },
+  personCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: RunnaSpacing.md,
+    justifyContent: 'space-between',
+    backgroundColor: RunnaColors.paper,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
   },
-  personSpacer: {
-    paddingTop: RunnaSpacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: RunnaColors.outline,
+  personLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  personInfo: {
+  personMeta: {
     flex: 1,
     gap: 2,
   },
   personName: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14.5,
+    color: RunnaColors.ink,
+  },
+  verifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  verifiedText: {
     fontFamily: RunnaFonts.bodySemiBold,
+    fontSize: 12.5,
+    color: RunnaColors.sky,
+  },
+  runnerRoleText: {
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 12.5,
+    color: RunnaColors.muted,
+  },
+  tierBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: RunnaColors.yellowSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RunnaRadii.full,
+  },
+  tierBadgeText: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 11.5,
+    color: RunnaColors.yellowText,
+  },
+  stickyDock: {
+    backgroundColor: RunnaColors.surface,
+    borderTopWidth: 1,
+    borderTopColor: RunnaColors.outline,
+    paddingTop: 12,
+    paddingHorizontal: RunnaSpacing.xl,
+  },
+  fullBtn: {
+    width: '100%',
+  },
+  passiveDockNote: {
+    backgroundColor: RunnaColors.paper,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 2,
+  },
+  passiveDockTitle: {
+    fontFamily: RunnaFonts.bodyBold,
     fontSize: 14,
     color: RunnaColors.ink,
   },
-  personRole: {
+  passiveDockHint: {
     fontFamily: RunnaFonts.body,
-    fontSize: 12,
+    fontSize: 12.5,
     color: RunnaColors.muted,
   },
-  actionsBlock: {
-    gap: RunnaSpacing.md,
-    paddingTop: RunnaSpacing.xs,
+  sheetTitle: {
+    fontFamily: RunnaFonts.heading,
+    fontSize: 20,
+    color: RunnaColors.ink,
   },
-  disputeLink: {
+  sheetSummary: {
+    backgroundColor: RunnaColors.skySoft,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+  },
+  sheetRoute: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14.5,
+    color: RunnaColors.sky,
+  },
+  sheetMeta: {
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 13.5,
+    color: RunnaColors.slate,
+  },
+  sheetButtons: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  sheetCancelBtn: {
+    flex: 1,
+  },
+  sheetConfirmBtn: {
+    flex: 1.4,
+  },
+  sheetOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: RunnaSpacing.sm,
+    gap: 12,
+    backgroundColor: RunnaColors.dangerSoft,
+    borderRadius: 14,
+    padding: 14,
   },
-  disputeText: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 13,
+  sheetOptionTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  sheetOptionDanger: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14.5,
     color: RunnaColors.danger,
+  },
+  sheetOptionSub: {
+    fontFamily: RunnaFonts.body,
+    fontSize: 12.5,
+    color: RunnaColors.slate,
   },
 });

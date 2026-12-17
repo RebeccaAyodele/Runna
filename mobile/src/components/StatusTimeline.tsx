@@ -1,4 +1,5 @@
-import { Check, CircleAlert } from 'lucide-react-native';
+import { CircleAlert } from 'lucide-react-native';
+import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -7,26 +8,8 @@ import {
   RunnaRadii,
   RunnaSpacing,
 } from '@/constants/theme';
-import type { TaskDto, TaskStatus } from '@/types/api';
-import { formatDateTime } from '@/utils/format';
+import type { TaskDto } from '@/types/api';
 import { STATUS_META, TASK_STAGES } from '@/utils/task-status';
-
-function getStageTimestamp(task: TaskDto, stage: TaskStatus): string | null {
-  switch (stage) {
-    case 'open':
-      return task.createdAt;
-    case 'claimed':
-      return task.claimedAt;
-    case 'in_progress':
-      return null;
-    case 'completed':
-      return task.completedAt;
-    case 'confirmed':
-      return task.confirmedAt;
-    default:
-      return null;
-  }
-}
 
 export function StatusTimeline({ task }: { task: TaskDto }) {
   const activeIndex = TASK_STAGES.indexOf(task.status);
@@ -46,50 +29,39 @@ export function StatusTimeline({ task }: { task: TaskDto }) {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.stepperRow}>
       {TASK_STAGES.map((stage, index) => {
-        const isDone = index < activeIndex || task.status === 'confirmed';
-        const isCurrent = index === activeIndex && task.status !== 'confirmed';
+        const reached = index <= activeIndex;
         const isLast = index === TASK_STAGES.length - 1;
-        const timestamp = getStageTimestamp(task, stage);
         const meta = STATUS_META[stage];
 
         return (
-          <View key={stage} style={styles.row}>
-            <View style={styles.rail}>
+          <Fragment key={stage}>
+            <View style={styles.stepCol}>
               <View
                 style={[
                   styles.dot,
-                  isDone && styles.dotDone,
-                  isCurrent && styles.dotCurrent,
+                  reached ? styles.dotReached : styles.dotPending,
+                ]}
+              />
+              <Text
+                style={[
+                  styles.stepLabel,
+                  reached ? styles.stepLabelReached : styles.stepLabelPending,
                 ]}
               >
-                {isDone ? <Check size={12} color="#ffffff" strokeWidth={3} /> : null}
-              </View>
-              {!isLast ? (
-                <View style={[styles.line, isDone && styles.lineDone]} />
-              ) : null}
+                {meta.shortLabel}
+              </Text>
             </View>
-
-            <View style={[styles.content, !isLast && styles.contentSpaced]}>
-              <View style={styles.labelRow}>
-                <Text
-                  style={[
-                    styles.label,
-                    (isDone || isCurrent) && styles.labelActive,
-                  ]}
-                >
-                  {meta.label}
-                </Text>
-                {timestamp && (isDone || isCurrent) ? (
-                  <Text style={styles.time}>{formatDateTime(timestamp)}</Text>
-                ) : null}
-              </View>
-              {isCurrent ? (
-                <Text style={styles.hint}>{meta.hint}</Text>
-              ) : null}
-            </View>
-          </View>
+            {!isLast ? (
+              <View
+                style={[
+                  styles.connector,
+                  index < activeIndex && styles.connectorReached,
+                ]}
+              />
+            ) : null}
+          </Fragment>
         );
       })}
     </View>
@@ -97,79 +69,46 @@ export function StatusTimeline({ task }: { task: TaskDto }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingVertical: RunnaSpacing.xs,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: RunnaSpacing.md,
-  },
-  rail: {
-    alignItems: 'center',
-    width: 22,
-  },
-  dot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: RunnaColors.outlineStrong,
-    backgroundColor: RunnaColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dotDone: {
-    backgroundColor: RunnaColors.success,
-    borderColor: RunnaColors.success,
-  },
-  dotCurrent: {
-    borderColor: RunnaColors.coral,
-    borderWidth: 3,
-    backgroundColor: RunnaColors.coralSoft,
-  },
-  line: {
-    width: 2,
-    flex: 1,
-    minHeight: 18,
-    backgroundColor: RunnaColors.outline,
-    marginVertical: 2,
-  },
-  lineDone: {
-    backgroundColor: RunnaColors.success,
-  },
-  content: {
-    flex: 1,
-    paddingBottom: 2,
-  },
-  contentSpaced: {
-    paddingBottom: RunnaSpacing.md,
-  },
-  labelRow: {
+  stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: RunnaSpacing.sm,
   },
-  label: {
+  stepCol: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  dotReached: {
+    backgroundColor: RunnaColors.aqua,
+  },
+  dotPending: {
+    backgroundColor: '#DDE7F0',
+  },
+  stepLabel: {
+    fontSize: 11,
+  },
+  stepLabelReached: {
+    fontFamily: RunnaFonts.bodyBold,
+    color: RunnaColors.sky,
+  },
+  stepLabelPending: {
     fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 14,
     color: RunnaColors.muted,
   },
-  labelActive: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    color: RunnaColors.ink,
+  connector: {
+    flex: 1,
+    height: 2,
+    backgroundColor: '#E5EEF5',
+    marginBottom: 18,
+    marginHorizontal: 4,
   },
-  time: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 12,
-    color: RunnaColors.muted,
-  },
-  hint: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 12,
-    color: RunnaColors.coral,
-    marginTop: 2,
+  connectorReached: {
+    backgroundColor: RunnaColors.aqua,
   },
   offTrackBanner: {
     flexDirection: 'row',
@@ -186,7 +125,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   offTrackTitle: {
-    fontFamily: RunnaFonts.bodySemiBold,
+    fontFamily: RunnaFonts.bodyBold,
     fontSize: 14,
     color: RunnaColors.danger,
   },
