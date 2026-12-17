@@ -1,5 +1,5 @@
 import { type Href, useRouter } from 'expo-router';
-import { MapPin, Search, Star, X, Zap } from 'lucide-react-native';
+import { Search, Star, X, Zap } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -130,10 +130,6 @@ export default function ExploreScreen() {
           <Text style={styles.greetingText} numberOfLines={1}>
             {getGreeting()}, {firstName}
           </Text>
-          <View style={styles.campusBadge}>
-            <MapPin size={12} color={RunnaColors.yellowGlow} />
-            <Text style={styles.campusBadgeText}>OAU</Text>
-          </View>
         </View>
 
         {activeRun ? (
@@ -358,49 +354,31 @@ const styles = StyleSheet.create({
   },
   heroHeader: {
     backgroundColor: RunnaColors.sky,
-    paddingHorizontal: RunnaSpacing.xl,
-    paddingBottom: 36,
-    borderBottomLeftRadius: RunnaRadii.xl,
-    borderBottomRightRadius: RunnaRadii.xl,
-    gap: 14,
+    paddingHorizontal: RunnaSpacing.lg,
+    paddingBottom: 28,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    gap: 10,
   },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
   },
   greetingText: {
     flex: 1,
     fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 25,
+    fontSize: 21,
     color: '#FFFFFF',
-    letterSpacing: -0.4,
-  },
-  campusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255, 193, 7, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 193, 7, 0.45)',
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: RunnaRadii.full,
-  },
-  campusBadgeText: {
-    fontFamily: RunnaFonts.bodyBold,
-    fontSize: 12,
-    color: RunnaColors.yellowGlow,
+    letterSpacing: -0.3,
   },
   activeCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.13)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    gap: 7,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    gap: 5,
   },
   idleCard: {
     flexDirection: 'row',
@@ -450,40 +428,40 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   searchOuter: {
-    paddingHorizontal: RunnaSpacing.xl,
-    marginTop: -23,
-    marginBottom: 14,
+    paddingHorizontal: RunnaSpacing.lg,
+    marginTop: -21,
+    marginBottom: 12,
   },
   searchPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
     backgroundColor: RunnaColors.surface,
     borderRadius: RunnaRadii.full,
-    height: 48,
-    paddingHorizontal: 16,
+    height: 44,
+    paddingHorizontal: 15,
     ...RunnaShadows.floatingNav,
   },
   searchInput: {
     flex: 1,
     fontFamily: RunnaFonts.body,
-    fontSize: 14.5,
+    fontSize: 14,
     color: RunnaColors.ink,
   },
   chipsStrip: {
-    paddingHorizontal: RunnaSpacing.xl,
-    paddingBottom: 14,
+    paddingHorizontal: RunnaSpacing.lg,
+    paddingBottom: 12,
     gap: 8,
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: RunnaColors.surface,
     borderWidth: 1,
     borderColor: '#D5E4F0',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: RunnaRadii.full,
   },
   filterChipActive: {
@@ -496,7 +474,7 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 13,
+    fontSize: 12.5,
     color: RunnaColors.slate,
   },
   filterChipTextActive: {
