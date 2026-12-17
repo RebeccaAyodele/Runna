@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { type Href, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Camera, Image as ImageIcon } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Pressable,
@@ -10,11 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { ErrorState, LoadingState } from '@/components/ui/ScreenStates';
 import {
@@ -25,6 +24,7 @@ import {
 } from '@/constants/theme';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useCompleteTask, useTaskDetail } from '@/hooks/useTasks';
+import { triggerSuccessHaptic } from '@/utils/haptics';
 import { MAX_PROOF_PHOTO_BYTES } from '@/utils/validation';
 
 interface SelectedPhoto {
@@ -36,6 +36,7 @@ interface SelectedPhoto {
 export default function ProofUploadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { isConnected } = useNetworkStatus();
   const taskQuery = useTaskDetail(id);
@@ -46,21 +47,21 @@ export default function ProofUploadScreen() {
 
   if (taskQuery.isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <View style={[styles.loadingRoot, { paddingTop: insets.top }]}>
         <LoadingState label="Loading errand…" />
-      </SafeAreaView>
+      </View>
     );
   }
 
   const task = taskQuery.data;
   if (taskQuery.isError || !task) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <View style={[styles.loadingRoot, { paddingTop: insets.top }]}>
         <ErrorState
           message={taskQuery.error?.message ?? 'Errand not found.'}
           onRetry={() => void taskQuery.refetch()}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -94,7 +95,7 @@ export default function ProofUploadScreen() {
     setErrorMsg(null);
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      setErrorMsg('Camera permission is required to take a proof photo.');
+      setErrorMsg('Camera permission is required to capture proof.');
       return;
     }
 
@@ -112,7 +113,7 @@ export default function ProofUploadScreen() {
     setErrorMsg(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setErrorMsg('Photo library permission is required to choose a proof photo.');
+      setErrorMsg('Photo library permission is required to choose a photo.');
       return;
     }
 
@@ -128,7 +129,7 @@ export default function ProofUploadScreen() {
 
   const handleSubmit = async () => {
     if (!photo) {
-      setErrorMsg('Select or capture a proof photo before submitting.');
+      setErrorMsg('Take or choose a proof photo before submitting.');
       return;
     }
     if (!isConnected) {
@@ -142,6 +143,7 @@ export default function ProofUploadScreen() {
         taskId: task.id,
         photo,
       });
+      triggerSuccessHaptic();
       router.replace(`/(app)/tasks/${task.id}` as Href);
     } catch (error) {
       setErrorMsg(
@@ -153,29 +155,42 @@ export default function ProofUploadScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityLabel="Go back"
-          hitSlop={8}
-        >
-          <ArrowLeft size={20} color={RunnaColors.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Upload proof</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
+    <View style={styles.root}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        style={styles.scrollBg}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Card style={styles.card}>
-          <Text style={styles.taskTitle}>{task.title}</Text>
-          <View style={styles.reqBox}>
-            <Text style={styles.reqLabel}>Required proof</Text>
-            <Text style={styles.reqText}>{task.proofRequirement}</Text>
+        <View
+          style={[
+            styles.header,
+            { paddingTop: Math.max(insets.top + 8, 20) },
+          ]}
+        >
+          <View style={styles.navRow}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.closeBtn}
+              accessibilityLabel="Close"
+              hitSlop={8}
+            >
+              <X size={19} color="#FFFFFF" />
+            </Pressable>
+            <Text style={styles.headerTitle}>Submit Proof</Text>
+            <View style={styles.closeSpacer} />
+          </View>
+          <Text style={styles.headerTaskTitle} numberOfLines={2}>
+            {task.title}
+          </Text>
+        </View>
+
+        <View style={styles.risingSheet}>
+          <View style={styles.reqCallout}>
+            <Camera size={18} color={RunnaColors.sky} />
+            <View style={styles.reqTextCol}>
+              <Text style={styles.reqTitle}>Required by poster</Text>
+              <Text style={styles.reqBody}>{task.proofRequirement}</Text>
+            </View>
           </View>
 
           <FormAlert message={errorMsg} />
@@ -183,16 +198,22 @@ export default function ProofUploadScreen() {
           {photo ? (
             <Image
               source={{ uri: photo.uri }}
-              style={styles.preview}
+              style={styles.previewImage}
               contentFit="cover"
             />
           ) : (
-            <View style={styles.emptyPreview}>
-              <Camera size={32} color={RunnaColors.muted} />
-              <Text style={styles.emptyPreviewText}>
-                No photo selected yet (max 10 MB)
+            <Pressable
+              onPress={() => void pickFromCamera()}
+              style={styles.capturePrompt}
+            >
+              <View style={styles.cameraCircle}>
+                <Camera size={28} color={RunnaColors.sky} />
+              </View>
+              <Text style={styles.captureTitle}>Tap to open camera</Text>
+              <Text style={styles.captureSub}>
+                Clear photo up to 10 MB · JPEG or PNG
               </Text>
-            </View>
+            </Pressable>
           )}
 
           <View style={styles.pickerRow}>
@@ -200,116 +221,164 @@ export default function ProofUploadScreen() {
               onPress={() => void pickFromCamera()}
               style={styles.pickerBtn}
             >
-              <Camera size={18} color={RunnaColors.blue} />
-              <Text style={styles.pickerBtnText}>Take photo</Text>
+              <Camera size={17} color={RunnaColors.sky} />
+              <Text style={styles.pickerBtnText}>
+                {photo ? 'Retake photo' : 'Take photo'}
+              </Text>
             </Pressable>
             <Pressable
               onPress={() => void pickFromLibrary()}
               style={styles.pickerBtn}
             >
-              <ImageIcon size={18} color={RunnaColors.blue} />
-              <Text style={styles.pickerBtnText}>Choose photo</Text>
+              <ImageIcon size={17} color={RunnaColors.sky} />
+              <Text style={styles.pickerBtnText}>From gallery</Text>
             </Pressable>
           </View>
-
-          <Button
-            title="Submit proof & complete"
-            onPress={() => void handleSubmit()}
-            loading={completeMutation.isPending}
-            disabled={!photo || !isConnected}
-          />
-        </Card>
+        </View>
       </ScrollView>
-    </SafeAreaView>
+
+      <View
+        style={[
+          styles.stickyDock,
+          { paddingBottom: Math.max(insets.bottom + 8, 14) },
+        ]}
+      >
+        <Button
+          title="Submit proof & complete"
+          onPress={() => void handleSubmit()}
+          loading={completeMutation.isPending}
+          disabled={!photo || !isConnected}
+          style={styles.fullBtn}
+        />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  root: {
+    flex: 1,
+    backgroundColor: RunnaColors.surface,
+  },
+  loadingRoot: {
     flex: 1,
     backgroundColor: RunnaColors.paper,
   },
+  scrollBg: {
+    flex: 1,
+    backgroundColor: RunnaColors.sky,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
   header: {
+    backgroundColor: RunnaColors.sky,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingBottom: 22,
+    gap: 12,
+  },
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: RunnaSpacing.lg,
-    paddingVertical: RunnaSpacing.sm + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: RunnaColors.outline,
   },
-  backButton: {
+  closeBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeSpacer: {
+    width: 38,
+    height: 38,
+  },
+  headerTitle: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 15.5,
+    color: '#FFFFFF',
+  },
+  headerTaskTitle: {
+    fontFamily: RunnaFonts.heading,
+    fontSize: 20,
+    color: '#FFFFFF',
+    lineHeight: 26,
+  },
+  risingSheet: {
+    flex: 1,
     backgroundColor: RunnaColors.surface,
+    borderTopLeftRadius: RunnaRadii.xl,
+    borderTopRightRadius: RunnaRadii.xl,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingTop: 22,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  reqCallout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: RunnaColors.skySoft,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: RunnaColors.aqua,
+    borderRadius: 16,
+    padding: 14,
+  },
+  reqTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  reqTitle: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 13.5,
+    color: RunnaColors.sky,
+  },
+  reqBody: {
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 14,
+    color: RunnaColors.ink,
+    lineHeight: 20,
+  },
+  previewImage: {
+    width: '100%',
+    height: 250,
+    borderRadius: 18,
+    backgroundColor: RunnaColors.surfaceMuted,
+  },
+  capturePrompt: {
+    height: 220,
+    borderRadius: 20,
+    backgroundColor: RunnaColors.paper,
     borderWidth: 1,
     borderColor: RunnaColors.outline,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
   },
-  headerTitle: {
-    fontFamily: RunnaFonts.heading,
-    fontSize: 18,
-    color: RunnaColors.ink,
-  },
-  headerSpacer: {
-    width: 38,
-  },
-  scroll: {
-    padding: RunnaSpacing.lg,
-    paddingBottom: RunnaSpacing.xxl,
-  },
-  card: {
-    gap: RunnaSpacing.md,
-  },
-  taskTitle: {
-    fontFamily: RunnaFonts.heading,
-    fontSize: 18,
-    color: RunnaColors.ink,
-  },
-  reqBox: {
-    backgroundColor: RunnaColors.blueMist,
-    borderRadius: RunnaRadii.md,
-    padding: RunnaSpacing.md,
-    gap: 4,
-  },
-  reqLabel: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 12,
-    color: RunnaColors.blue,
-    textTransform: 'uppercase',
-  },
-  reqText: {
-    fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 14,
-    color: RunnaColors.ink,
-  },
-  preview: {
-    width: '100%',
-    height: 240,
-    borderRadius: RunnaRadii.lg,
-    backgroundColor: RunnaColors.surfaceMuted,
-  },
-  emptyPreview: {
-    height: 180,
-    borderRadius: RunnaRadii.lg,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: RunnaColors.outlineStrong,
-    backgroundColor: RunnaColors.surfaceMuted,
+  cameraCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: RunnaColors.skyPill,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: RunnaSpacing.sm,
+    marginBottom: 4,
   },
-  emptyPreviewText: {
+  captureTitle: {
+    fontFamily: RunnaFonts.heading,
+    fontSize: 17,
+    color: RunnaColors.ink,
+  },
+  captureSub: {
     fontFamily: RunnaFonts.body,
     fontSize: 13,
     color: RunnaColors.muted,
   },
   pickerRow: {
     flexDirection: 'row',
-    gap: RunnaSpacing.sm,
+    gap: 10,
   },
   pickerBtn: {
     flex: 1,
@@ -318,14 +387,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     height: 46,
-    borderRadius: RunnaRadii.md,
+    borderRadius: 14,
+    backgroundColor: RunnaColors.skySoft,
     borderWidth: 1,
-    borderColor: RunnaColors.blue,
-    backgroundColor: RunnaColors.blueSoft,
+    borderColor: 'rgba(2, 132, 199, 0.25)',
   },
   pickerBtnText: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 14,
-    color: RunnaColors.blue,
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 13.5,
+    color: RunnaColors.sky,
+  },
+  stickyDock: {
+    backgroundColor: RunnaColors.surface,
+    borderTopWidth: 1,
+    borderTopColor: RunnaColors.outline,
+    paddingTop: 12,
+    paddingHorizontal: RunnaSpacing.xl,
+  },
+  fullBtn: {
+    width: '100%',
   },
 });
