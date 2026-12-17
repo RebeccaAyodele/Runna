@@ -9,6 +9,23 @@ export default function AppLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: RunnaColors.paper },
       }}
-    />
+    >
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen
+        name="tasks/new"
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+        }}
+      />
+      <Stack.Screen name="tasks/[id]/index" />
+      <Stack.Screen
+        name="tasks/[id]/proof"
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+        }}
+      />
+    </Stack>
   );
 }

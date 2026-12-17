@@ -19,7 +19,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { LoadingState } from '@/components/ui/ScreenStates';
 import { RunnaColors } from '@/constants/theme';
 import { persistQueryCache, restoreQueryCache } from '@/utils/queryCache';
 
@@ -35,7 +34,7 @@ const queryClient = new QueryClient({
   },
 });
 
-function RootNavigator() {
+function RootNavigator({ appReady }: { appReady: boolean }) {
   const { status } = useAuth();
   const segments = useSegments();
   const router = useRouter();
@@ -51,12 +50,14 @@ function RootNavigator() {
     }
   }, [status, segments, router]);
 
+  useEffect(() => {
+    if (appReady && status !== 'loading') {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [appReady, status]);
+
   if (status === 'loading') {
-    return (
-      <View style={styles.container}>
-        <LoadingState label="Starting Runna…" />
-      </View>
-    );
+    return <View style={styles.splashHold} />;
   }
 
   return (
@@ -96,13 +97,8 @@ export default function RootLayout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (fontsLoaded && cacheReady) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, cacheReady]);
-
-  if (!fontsLoaded || !cacheReady) {
+  const appReady = fontsLoaded && cacheReady;
+  if (!appReady) {
     return null;
   }
 
@@ -110,8 +106,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
+          <StatusBar style="light" />
+          <RootNavigator appReady={appReady} />
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
@@ -122,5 +118,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: RunnaColors.paper,
+  },
+  splashHold: {
+    flex: 1,
+    backgroundColor: RunnaColors.sky,
   },
 });

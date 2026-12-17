@@ -1,14 +1,12 @@
 import { Clock, MapPin } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
 import { StatusBadge } from '@/components/ui/Badge';
 import {
   RunnaColors,
   RunnaFonts,
   RunnaRadii,
   RunnaShadows,
-  RunnaSpacing,
 } from '@/constants/theme';
 import type { TaskDto } from '@/types/api';
 import {
@@ -23,142 +21,154 @@ interface TaskCardProps {
   showStatus?: boolean;
 }
 
+export function isTaskUrgent(deadlineAt: string | null): boolean {
+  if (!deadlineAt) return false;
+  const due = new Date(deadlineAt).getTime();
+  if (Number.isNaN(due)) return false;
+  const diffMs = due - Date.now();
+  return diffMs > 0 && diffMs <= 2 * 60 * 60 * 1000;
+}
+
 export function TaskCard({ task, onPress, showStatus = false }: TaskCardProps) {
+  const urgent = isTaskUrgent(task.deadlineAt);
+  const topPay = task.totalPrice >= 1500;
+
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      android_ripple={{ color: 'rgba(2, 132, 199, 0.08)' }}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
       accessibilityRole="button"
     >
       <View style={styles.topRow}>
         <Text style={styles.title} numberOfLines={2}>
           {task.title}
         </Text>
-        <View style={styles.pricePill}>
-          <Text style={styles.priceText}>{formatNaira(task.totalPrice)}</Text>
+        <View
+          style={[
+            styles.pricePill,
+            topPay ? styles.pricePillWarm : styles.pricePillSky,
+          ]}
+        >
+          <Text
+            style={[
+              styles.priceText,
+              topPay ? styles.priceTextWarm : styles.priceTextSky,
+            ]}
+          >
+            {formatNaira(task.totalPrice)}
+          </Text>
         </View>
       </View>
 
-      <Text style={styles.description} numberOfLines={2}>
-        {task.description}
-      </Text>
-
-      <View style={styles.metaRow}>
-        <View style={styles.metaItem}>
-          <MapPin size={14} color={RunnaColors.blue} />
-          <Text style={styles.metaText} numberOfLines={1}>
+      <View style={styles.bottomRow}>
+        <View style={styles.locationWrap}>
+          <MapPin size={14} color={RunnaColors.sky} />
+          <Text style={styles.locationText} numberOfLines={1}>
             {task.locationName}
           </Text>
         </View>
 
-        {task.deadlineAt ? (
-          <View style={styles.metaItem}>
-            <Clock size={14} color={RunnaColors.coral} />
-            <Text style={styles.metaText}>{formatDeadline(task.deadlineAt)}</Text>
+        {showStatus ? (
+          <StatusBadge status={task.status} />
+        ) : task.deadlineAt ? (
+          <View style={styles.timeWrap}>
+            {urgent ? <Clock size={13} color={RunnaColors.coralText} /> : null}
+            <Text style={[styles.timeText, urgent && styles.timeTextUrgent]}>
+              {formatDeadline(task.deadlineAt)}
+            </Text>
           </View>
-        ) : null}
-      </View>
-
-      <View style={styles.footerRow}>
-        <View style={styles.posterRow}>
-          <Avatar name={task.poster.fullName} uri={task.poster.avatarUrl} size={26} />
-          <Text style={styles.posterName} numberOfLines={1}>
-            {task.poster.fullName}
+        ) : (
+          <Text style={styles.timeText}>
+            {formatRelativeTime(task.createdAt)}
           </Text>
-          <Text style={styles.timeText}>· {formatRelativeTime(task.createdAt)}</Text>
-        </View>
-
-        {showStatus ? <StatusBadge status={task.status} /> : null}
+        )}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  tile: {
     backgroundColor: RunnaColors.surface,
     borderRadius: RunnaRadii.lg,
     borderWidth: 1,
-    borderColor: RunnaColors.outline,
-    padding: RunnaSpacing.lg,
-    gap: RunnaSpacing.sm + 2,
+    borderColor: 'rgba(2, 132, 199, 0.08)',
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    gap: 10,
+    overflow: 'hidden',
     ...RunnaShadows.card,
   },
   pressed: {
-    opacity: 0.92,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.94,
+    transform: [{ scale: 0.985 }],
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: RunnaSpacing.sm,
+    gap: 12,
   },
   title: {
     flex: 1,
-    fontFamily: RunnaFonts.heading,
-    fontSize: 17,
+    fontFamily: RunnaFonts.bodySemiBold,
+    fontSize: 15.5,
     color: RunnaColors.ink,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   pricePill: {
-    backgroundColor: RunnaColors.coralSoft,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: RunnaRadii.full,
   },
+  pricePillSky: {
+    backgroundColor: RunnaColors.skySoft,
+  },
+  pricePillWarm: {
+    backgroundColor: RunnaColors.coralSoft,
+  },
   priceText: {
-    fontFamily: RunnaFonts.heading,
-    fontSize: 14,
-    color: RunnaColors.coral,
+    fontFamily: RunnaFonts.headingExtraBold,
+    fontSize: 14.5,
+    fontVariant: ['tabular-nums'],
   },
-  description: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 14,
-    color: RunnaColors.slate,
-    lineHeight: 20,
+  priceTextSky: {
+    color: RunnaColors.sky,
   },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: RunnaSpacing.md,
+  priceTextWarm: {
+    color: RunnaColors.coralText,
   },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: '65%',
-  },
-  metaText: {
-    fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 13,
-    color: RunnaColors.slate,
-  },
-  footerRow: {
+  bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: RunnaSpacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: RunnaColors.outline,
-    gap: RunnaSpacing.sm,
+    gap: 10,
   },
-  posterRow: {
+  locationWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
   },
-  posterName: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 13,
-    color: RunnaColors.ink,
-    flexShrink: 1,
+  locationText: {
+    flex: 1,
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 13.5,
+    color: RunnaColors.slate,
+  },
+  timeWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   timeText: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 12,
+    fontFamily: RunnaFonts.bodySemiBold,
+    fontSize: 12.5,
     color: RunnaColors.muted,
+  },
+  timeTextUrgent: {
+    color: RunnaColors.coralText,
+    fontFamily: RunnaFonts.bodyBold,
   },
 });

@@ -1,4 +1,4 @@
-import { AlertTriangle, Inbox } from 'lucide-react-native';
+import { AlertTriangle, Compass } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -7,7 +7,7 @@ import { RunnaColors, RunnaFonts, RunnaSpacing } from '@/constants/theme';
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
     <View style={styles.center}>
-      <ActivityIndicator size="large" color={RunnaColors.blue} />
+      <ActivityIndicator size="large" color={RunnaColors.sky} />
       <Text style={styles.subtitle}>{label}</Text>
     </View>
   );
@@ -27,7 +27,7 @@ export function EmptyState({
   return (
     <View style={styles.center}>
       <View style={styles.iconWrap}>
-        <Inbox size={26} color={RunnaColors.blue} />
+        <Compass size={26} color={RunnaColors.yellowText} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
@@ -55,7 +55,7 @@ export function ErrorState({
       {onRetry ? (
         <Button
           title="Try again"
-          variant="secondary"
+          variant="primary"
           onPress={onRetry}
           style={styles.action}
         />
@@ -69,14 +69,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: RunnaSpacing.xl,
+    padding: RunnaSpacing.xxl,
     gap: RunnaSpacing.sm,
   },
   iconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: RunnaColors.blueSoft,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: RunnaColors.yellowSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: RunnaSpacing.xs,
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: RunnaFonts.heading,
-    fontSize: 18,
+    fontSize: 19,
     color: RunnaColors.ink,
     textAlign: 'center',
   },
@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
   },
   action: {
     marginTop: RunnaSpacing.sm,
-    minWidth: 160,
+    minWidth: 168,
   },
 });

@@ -1,19 +1,24 @@
 import { WifiOff } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RunnaColors, RunnaFonts, RunnaSpacing } from '@/constants/theme';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 
 export function OfflineBanner() {
   const { isConnected } = useNetworkStatus();
+  const insets = useSafeAreaInsets();
 
   if (isConnected) return null;
 
   return (
-    <View style={styles.banner} accessibilityRole="alert">
-      <WifiOff size={16} color="#ffffff" />
+    <View
+      style={[styles.banner, { paddingTop: Math.max(insets.top, RunnaSpacing.sm) }]}
+      accessibilityRole="alert"
+    >
+      <WifiOff size={15} color={RunnaColors.yellow} />
       <Text style={styles.text}>
-        You’re offline. Showing cached data — actions are paused.
+        Offline — showing cached campus errands. Actions are paused.
       </Text>
     </View>
   );
@@ -27,11 +32,11 @@ const styles = StyleSheet.create({
     gap: RunnaSpacing.sm,
     backgroundColor: RunnaColors.ink,
     paddingHorizontal: RunnaSpacing.lg,
-    paddingVertical: RunnaSpacing.sm,
+    paddingBottom: RunnaSpacing.sm,
   },
   text: {
-    color: '#ffffff',
+    color: '#FFFFFF',
     fontFamily: RunnaFonts.bodyMedium,
-    fontSize: 13,
+    fontSize: 12.5,
   },
 });

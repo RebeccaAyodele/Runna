@@ -1,48 +1,18 @@
 import { Tabs } from 'expo-router';
-import { ClipboardList, Compass, User } from 'lucide-react-native';
 
-import { RunnaColors, RunnaFonts } from '@/constants/theme';
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 
 export default function TabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: RunnaColors.coral,
-        tabBarInactiveTintColor: RunnaColors.muted,
-        tabBarLabelStyle: {
-          fontFamily: RunnaFonts.bodySemiBold,
-          fontSize: 11,
-        },
-        tabBarStyle: {
-          backgroundColor: RunnaColors.surface,
-          borderTopColor: RunnaColors.outline,
-        },
       }}
     >
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="my-runs"
-        options={{
-          title: 'My Runs',
-          tabBarIcon: ({ color, size }) => (
-            <ClipboardList size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
-        }}
-      />
+      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
+      <Tabs.Screen name="my-runs" options={{ title: 'My Runs' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }

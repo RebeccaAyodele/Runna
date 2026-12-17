@@ -1,4 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  type ViewStyle,
+} from 'react-native';
 
 import {
   RunnaColors,
@@ -7,8 +13,9 @@ import {
   RunnaShadows,
   RunnaSpacing,
 } from '@/constants/theme';
+import { triggerLightImpact } from '@/utils/haptics';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
+export type ButtonVariant = 'primary' | 'coral' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
 interface ButtonProps {
   title: string;
@@ -31,8 +38,8 @@ export function Button({
 
   const containerStyle = [
     styles.base,
-    variant === 'primary' && styles.primary,
-    variant === 'secondary' && styles.secondary,
+    (variant === 'primary' || variant === 'secondary') && styles.primary,
+    variant === 'coral' && styles.coral,
     variant === 'outline' && styles.outline,
     variant === 'danger' && styles.danger,
     variant === 'ghost' && styles.ghost,
@@ -40,21 +47,22 @@ export function Button({
     style,
   ];
 
-  const textStyle = [
-    styles.text,
-    (variant === 'outline' || variant === 'ghost') && styles.textDark,
-    variant === 'secondary' && styles.textWhite,
-    variant === 'primary' && styles.textWhite,
-    variant === 'danger' && styles.textWhite,
-  ];
+  const isLightSurface = variant === 'outline' || variant === 'ghost';
+  const textStyle = [styles.text, isLightSurface ? styles.textDark : styles.textWhite];
+  const spinnerColor = isLightSurface ? RunnaColors.ink : '#FFFFFF';
 
-  const spinnerColor =
-    variant === 'outline' || variant === 'ghost' ? RunnaColors.ink : '#ffffff';
+  const handlePress = () => {
+    triggerLightImpact();
+    onPress();
+  };
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={isDisabled}
+      android_ripple={{
+        color: isLightSurface ? 'rgba(2, 132, 199, 0.12)' : 'rgba(255, 255, 255, 0.2)',
+      }}
       style={({ pressed }) => [
         ...containerStyle,
         pressed && !isDisabled && styles.pressed,
@@ -73,22 +81,24 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    height: 50,
-    borderRadius: RunnaRadii.md,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: RunnaSpacing.lg,
+    paddingHorizontal: RunnaSpacing.xl,
+    overflow: 'hidden',
   },
   primary: {
+    backgroundColor: RunnaColors.sky,
+    ...RunnaShadows.buttonPrimary,
+  },
+  coral: {
     backgroundColor: RunnaColors.coral,
     ...RunnaShadows.buttonCoral,
   },
-  secondary: {
-    backgroundColor: RunnaColors.blue,
-  },
   outline: {
     backgroundColor: RunnaColors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: RunnaColors.outlineStrong,
   },
   danger: {
@@ -101,15 +111,15 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
   },
   text: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 15,
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 15.5,
   },
   textWhite: {
-    color: '#ffffff',
+    color: '#FFFFFF',
   },
   textDark: {
     color: RunnaColors.ink,
