@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { ArrowLeft, Info } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -86,7 +86,7 @@ export default function NewTaskScreen() {
     }
 
     try {
-      await createTaskMutation.mutateAsync({
+      const created = await createTaskMutation.mutateAsync({
         title: values.title.trim(),
         description: values.description.trim(),
         locationName: values.locationName.trim(),
@@ -94,7 +94,7 @@ export default function NewTaskScreen() {
         taskPrice: parsePriceInput(values.taskPrice),
         deadlineAt: resolveDeadlineIso(deadlineOption),
       });
-      router.replace('/(app)/(tabs)/explore');
+      router.replace(`/(app)/tasks/${created.task.id}` as Href);
     } catch (error) {
       setServerError(
         error instanceof Error

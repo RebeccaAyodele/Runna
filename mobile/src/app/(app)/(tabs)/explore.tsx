@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { ArrowRight, Plus, Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -144,7 +144,12 @@ export default function ExploreScreen() {
           }
           ListHeaderComponent={
             activeRun ? (
-              <View style={styles.activeBanner}>
+              <Pressable
+                onPress={() =>
+                  router.push(`/(app)/tasks/${activeRun.id}` as Href)
+                }
+                style={styles.activeBanner}
+              >
                 <View style={styles.activeBannerLeft}>
                   <Text style={styles.activeEyebrow}>
                     Active run · {STATUS_META[activeRun.status].label}
@@ -154,15 +159,13 @@ export default function ExploreScreen() {
                   </Text>
                 </View>
                 <ArrowRight size={18} color={RunnaColors.blue} />
-              </View>
+              </Pressable>
             ) : undefined
           }
           renderItem={({ item }) => (
             <TaskCard
               task={item}
-              onPress={() => {
-                // Task detail screen will be wired in Phase 5
-              }}
+              onPress={() => router.push(`/(app)/tasks/${item.id}` as Href)}
             />
           )}
           ListEmptyComponent={
