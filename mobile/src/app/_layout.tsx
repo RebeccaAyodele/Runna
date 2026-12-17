@@ -106,7 +106,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <RootNavigator appReady={appReady} />
         </AuthProvider>
       </QueryClientProvider>
@@ -121,6 +121,6 @@ const styles = StyleSheet.create({
   },
   splashHold: {
     flex: 1,
-    backgroundColor: RunnaColors.sky,
+    backgroundColor: '#FFFFFF',
   },
 });
