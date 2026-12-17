@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Compass } from 'lucide-react-native';
+import { ClipboardList, Compass, User } from 'lucide-react-native';
 
 import { RunnaColors, RunnaFonts } from '@/constants/theme';
 
@@ -25,6 +25,22 @@ export default function TabsLayout() {
         options={{
           title: 'Explore',
           tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="my-runs"
+        options={{
+          title: 'My Runs',
+          tabBarIcon: ({ color, size }) => (
+            <ClipboardList size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />
     </Tabs>
