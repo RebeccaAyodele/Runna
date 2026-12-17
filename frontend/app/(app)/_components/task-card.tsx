@@ -39,7 +39,7 @@ export function TaskCard({ task }: { task: Task }) {
       <div className="flex items-center justify-between gap-2.5">
         <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-medium text-runna-slate">
           <LocationIcon className="size-3.5 shrink-0 text-runna-blue" />
-          <span className="truncate">{task.locationName}</span>
+          <span className="truncate">{task.locationName ?? "OAU Campus"}</span>
         </span>
 
         <span

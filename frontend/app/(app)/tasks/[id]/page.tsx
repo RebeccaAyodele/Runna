@@ -62,7 +62,7 @@ export default async function TaskPage({ params }: TaskPageProps) {
   const posterRating = formatRating(task.poster.avgRating);
   const canDispute =
     DISPUTABLE_STATUSES.has(task.status) && role !== "visitor";
-  const stops = parseRouteStops(task.locationName);
+  const stops = parseRouteStops(task.locationName ?? "OAU Campus");
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-[480px] flex-col bg-white md:my-6 md:min-h-0 md:max-w-2xl md:overflow-hidden md:rounded-[28px] md:shadow-runna-card">
