@@ -1,7 +1,6 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,8 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedPip } from '@/components/AnimatedPip';
 import {
   RunnaColors,
   RunnaFonts,
@@ -43,6 +49,22 @@ export function AuthScreenShell({
 }: AuthScreenShellProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const clampedPct =
+    typeof progressPct === 'number'
+      ? Math.min(100, Math.max(0, progressPct))
+      : 0;
+  const animatedPct = useSharedValue(clampedPct);
+
+  useEffect(() => {
+    animatedPct.value = withTiming(clampedPct, {
+      duration: 340,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [animatedPct, clampedPct]);
+
+  const progressFillStyle = useAnimatedStyle(() => ({
+    width: `${animatedPct.value}%`,
+  }));
 
   return (
     <KeyboardAvoidingView
@@ -75,27 +97,22 @@ export function AuthScreenShell({
           )}
 
           {typeof progressPct === 'number' ? (
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${Math.min(100, Math.max(10, progressPct))}%` },
-                ]}
-              />
-            </View>
-          ) : (
-            <View style={styles.oauPill}>
-              <Text style={styles.oauPillText}>OAU Verified</Text>
-            </View>
-          )}
+            <>
+              <View style={styles.progressTrack}>
+                <Animated.View style={[styles.progressFill, progressFillStyle]} />
+              </View>
+              <View style={styles.backPlaceholder} />
+            </>
+          ) : null}
         </View>
 
         <View style={styles.headerBlock}>
           {showMascot ? (
-            <Image
+            <AnimatedPip
               source={PIP_WAVE}
+              size={96}
+              variant="wave"
               style={styles.mascot}
-              contentFit="contain"
             />
           ) : null}
           <Text style={styles.title}>{title}</Text>
@@ -149,23 +166,10 @@ const styles = StyleSheet.create({
     borderRadius: RunnaRadii.full,
     backgroundColor: RunnaColors.sky,
   },
-  oauPill: {
-    backgroundColor: RunnaColors.yellowSoft,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: RunnaRadii.full,
-  },
-  oauPillText: {
-    fontFamily: RunnaFonts.bodyBold,
-    fontSize: 12,
-    color: RunnaColors.yellowText,
-  },
   headerBlock: {
     gap: 6,
   },
   mascot: {
-    width: 72,
-    height: 72,
     marginBottom: 4,
   },
   title: {

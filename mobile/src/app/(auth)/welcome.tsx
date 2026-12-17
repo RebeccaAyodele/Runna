@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import {
   Camera,
@@ -13,6 +12,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { Button } from '@/components/ui/Button';
 import {
   RunnaColors,
@@ -37,107 +37,48 @@ const GOAL_OPTIONS: { key: GoalOption; label: string }[] = [
   { key: 'both', label: 'Both — post and run errands' },
 ];
 
+const ORBIT_SIZE = 304;
+const ORBIT_RADIUS = ORBIT_SIZE / 2;
+const NODE_SIZE = 40;
+
+function orbitPos(angleDeg: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    left: ORBIT_RADIUS + ORBIT_RADIUS * Math.cos(rad) - NODE_SIZE / 2,
+    top: ORBIT_RADIUS + ORBIT_RADIUS * Math.sin(rad) - NODE_SIZE / 2,
+  };
+}
+
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [goal, setGoal] = useState<GoalOption>('run');
 
+  // Step 1: Duolingo-style Cerulean Sky Mascot Hero (first impression)
   if (step === 1) {
-    return (
-      <View
-        style={[
-          styles.whiteRoot,
-          {
-            paddingTop: Math.max(insets.top + 14, 26),
-            paddingBottom: Math.max(insets.bottom + 18, 28),
-          },
-        ]}
-      >
-        <Text style={styles.wordmark}>runna</Text>
-
-        {/* Orbital Welcome Centerpiece */}
-        <View style={styles.orbitalStage}>
-          <View style={styles.outerRing} />
-          <View style={styles.innerRing} />
-
-          {/* Orbiting Campus Errand Nodes */}
-          <View style={[styles.orbitNode, styles.nodeTop, styles.nodeCoral]}>
-            <Package size={17} color={RunnaColors.coral} />
-          </View>
-          <View style={[styles.orbitNode, styles.nodeTopRight, styles.nodeSky]}>
-            <FileText size={16} color={RunnaColors.sky} />
-          </View>
-          <View style={[styles.orbitNode, styles.nodeLeft, styles.nodeYellow]}>
-            <Utensils size={16} color={RunnaColors.yellowText} />
-          </View>
-          <View style={[styles.orbitNode, styles.nodeBottomRight, styles.nodeGreen]}>
-            <Check size={17} color={RunnaColors.successText} strokeWidth={2.6} />
-          </View>
-          <View style={[styles.orbitNode, styles.nodeBottomLeft, styles.nodeSky]}>
-            <Camera size={16} color={RunnaColors.sky} />
-          </View>
-          <View style={[styles.orbitNode, styles.nodeBottom, styles.nodeYellow]}>
-            <Zap size={16} color={RunnaColors.yellowText} />
-          </View>
-
-          <View style={styles.centerHero}>
-            <Image
-              source={PIP_CARRY}
-              style={styles.orbitalMascot}
-              contentFit="contain"
-            />
-            <Text style={styles.welcomeTitle}>Welcome to Runna</Text>
-            <Text style={styles.welcomeSub}>
-              Campus errands, handled by verified OAU students!
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.bottomButtons}>
-          <Button
-            title="Get Started"
-            onPress={() => {
-              triggerLightImpact();
-              setStep(2);
-            }}
-          />
-          <Button
-            title="I already have an account"
-            variant="outline"
-            onPress={() => router.push('/(auth)/sign-in')}
-          />
-        </View>
-      </View>
-    );
-  }
-
-  if (step === 2) {
     return (
       <View style={styles.skyRoot}>
         <View
           style={[
             styles.skyHeaderRow,
-            { paddingTop: Math.max(insets.top + 8, 20) },
+            { paddingTop: Math.max(insets.top + 14, 26) },
           ]}
         >
-          <Pressable
-            onPress={() => setStep(1)}
-            style={styles.skyBackBtn}
-            accessibilityLabel="Back"
-            hitSlop={10}
-          >
-            <ChevronLeft size={24} color="#FFFFFF" />
-          </Pressable>
+          <Text style={styles.skyWordmark}>runna</Text>
         </View>
 
         <View style={styles.skyStage}>
+          <View style={styles.cloudLeftBack} />
           <View style={styles.cloudLeft} />
+          <View style={styles.cloudRightBack} />
           <View style={styles.cloudRight} />
-          <Image
+          <AnimatedPip
             source={PIP_CELEBRATE}
+            size={216}
+            variant="celebrate"
             style={styles.heroMascot}
-            contentFit="contain"
+            accessibilityLabel="Pip celebrating"
           />
         </View>
 
@@ -152,19 +93,109 @@ export default function WelcomeScreen() {
             Verified @oauife.edu.ng accounts, clear photo proof, and fast campus
             runs.
           </Text>
+          <View style={styles.sheetButtons}>
+            <Button
+              title="Get Started"
+              onPress={() => {
+                triggerLightImpact();
+                setStep(2);
+              }}
+            />
+            <Button
+              title="I already have an account"
+              variant="outline"
+              onPress={() => router.push('/(auth)/sign-in')}
+            />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Step 2: Orbital Welcome (nodes pinned accurately on the outer ring perimeter)
+  if (step === 2) {
+    return (
+      <View
+        style={[
+          styles.whiteRoot,
+          {
+            paddingTop: Math.max(insets.top + 10, 20),
+            paddingBottom: Math.max(insets.bottom + 18, 28),
+          },
+        ]}
+      >
+        <View style={styles.orbitalHeader}>
+          <Pressable
+            onPress={() => setStep(1)}
+            style={styles.backIconBtn}
+            accessibilityLabel="Back"
+            hitSlop={10}
+          >
+            <ChevronLeft size={24} color={RunnaColors.ink} />
+          </Pressable>
+          <Text style={styles.wordmark}>runna</Text>
+          <View style={styles.backIconBtn} />
+        </View>
+
+        <View style={styles.orbitalStage}>
+          <View style={styles.orbitalCanvas}>
+            <View style={styles.outerRing} />
+            <View style={styles.innerRing} />
+
+            {/* 6 orbiting campus errand nodes placed by exact trigonometry on the outer ring */}
+            <View style={[styles.orbitNode, orbitPos(-90), styles.nodeCoral]}>
+              <Package size={18} color={RunnaColors.coral} />
+            </View>
+            <View style={[styles.orbitNode, orbitPos(-30), styles.nodeSky]}>
+              <FileText size={17} color={RunnaColors.sky} />
+            </View>
+            <View style={[styles.orbitNode, orbitPos(30), styles.nodeGreen]}>
+              <Check size={18} color={RunnaColors.successText} strokeWidth={2.6} />
+            </View>
+            <View style={[styles.orbitNode, orbitPos(90), styles.nodeYellow]}>
+              <Zap size={17} color={RunnaColors.yellowText} />
+            </View>
+            <View style={[styles.orbitNode, orbitPos(150), styles.nodeSky]}>
+              <Camera size={17} color={RunnaColors.sky} />
+            </View>
+            <View style={[styles.orbitNode, orbitPos(210), styles.nodeYellow]}>
+              <Utensils size={17} color={RunnaColors.yellowText} />
+            </View>
+
+            <View style={styles.centerHero}>
+              <AnimatedPip
+                source={PIP_CARRY}
+                size={96}
+                variant="float"
+                accessibilityLabel="Pip carrying a parcel"
+              />
+              <Text style={styles.welcomeTitle}>Welcome to Runna</Text>
+              <Text style={styles.welcomeSub}>
+                Campus errands, handled by verified OAU students!
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.bottomButtons}>
           <Button
             title="Let’s Go"
             onPress={() => {
               triggerLightImpact();
               setStep(3);
             }}
-            style={styles.letsGoBtn}
+          />
+          <Button
+            title="I already have an account"
+            variant="outline"
+            onPress={() => router.push('/(auth)/sign-in')}
           />
         </View>
       </View>
     );
   }
 
+  // Step 3: Goal Question (25% progress bar -> Sign Up 50% -> 75% -> Verify 100%)
   return (
     <View
       style={[
@@ -185,12 +216,19 @@ export default function WelcomeScreen() {
           <ChevronLeft size={24} color={RunnaColors.ink} />
         </Pressable>
         <View style={styles.progressTrack}>
-          <View style={styles.progressFill} />
+          <View style={[styles.progressFill, { width: '25%' }]} />
         </View>
+        <View style={styles.backIconBtn} />
       </View>
 
       <View style={styles.questionBody}>
-        <Image source={PIP_WAVE} style={styles.smallMascot} contentFit="contain" />
+        <AnimatedPip
+          source={PIP_WAVE}
+          size={118}
+          variant="wave"
+          style={styles.smallMascot}
+          accessibilityLabel="Pip waving"
+        />
         <Text style={styles.questionTitle}>
           What brings you{'\n'}to Runna?
         </Text>
@@ -244,9 +282,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: RunnaSpacing.xl,
     justifyContent: 'space-between',
   },
+  orbitalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   wordmark: {
     fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 28,
+    fontSize: 26,
     color: RunnaColors.ink,
     textAlign: 'center',
     letterSpacing: -0.8,
@@ -255,84 +298,83 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  orbitalCanvas: {
+    width: ORBIT_SIZE,
+    height: ORBIT_SIZE,
     position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   outerRing: {
     position: 'absolute',
-    width: 310,
-    height: 310,
-    borderRadius: 155,
-    borderWidth: 1.2,
+    width: ORBIT_SIZE,
+    height: ORBIT_SIZE,
+    borderRadius: ORBIT_SIZE / 2,
+    borderWidth: 1.4,
     borderStyle: 'dashed',
-    borderColor: '#DCE6F2',
+    borderColor: '#D6E3F1',
   },
   innerRing: {
     position: 'absolute',
-    width: 224,
-    height: 224,
-    borderRadius: 112,
+    width: 214,
+    height: 214,
+    borderRadius: 107,
     borderWidth: 1.2,
-    borderColor: '#E8EFF7',
+    borderColor: '#EAF1F8',
   },
   orbitNode: {
     position: 'absolute',
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    borderRadius: NODE_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2.5,
+    borderColor: RunnaColors.surface,
   },
   nodeCoral: { backgroundColor: RunnaColors.coralSoft },
   nodeSky: { backgroundColor: RunnaColors.skyPill },
   nodeYellow: { backgroundColor: RunnaColors.yellowSoft },
   nodeGreen: { backgroundColor: RunnaColors.successSoft },
-  nodeTop: { top: 24 },
-  nodeTopRight: { top: 76, right: 26 },
-  nodeLeft: { left: 16, top: '46%' },
-  nodeBottomRight: { bottom: 64, right: 32 },
-  nodeBottomLeft: { bottom: 72, left: 34 },
-  nodeBottom: { bottom: 20 },
   centerHero: {
     alignItems: 'center',
-    paddingHorizontal: 28,
-    gap: 6,
-  },
-  orbitalMascot: {
-    width: 96,
-    height: 96,
-    marginBottom: 4,
+    paddingHorizontal: 46,
+    gap: 4,
   },
   welcomeTitle: {
     fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 27,
+    fontSize: 24,
     color: RunnaColors.ink,
     textAlign: 'center',
     letterSpacing: -0.4,
+    marginTop: 4,
   },
   welcomeSub: {
     fontFamily: RunnaFonts.body,
-    fontSize: 15,
+    fontSize: 13.5,
     color: RunnaColors.slate,
     textAlign: 'center',
-    lineHeight: 21,
+    lineHeight: 19,
   },
   bottomButtons: {
     gap: 10,
   },
 
-  /* Step 2: Sky Hero */
+  /* Step 1: Sky Hero */
   skyRoot: {
     flex: 1,
     backgroundColor: RunnaColors.sky,
   },
   skyHeaderRow: {
-    paddingHorizontal: RunnaSpacing.lg,
-  },
-  skyBackBtn: {
-    width: 40,
-    height: 40,
+    paddingHorizontal: RunnaSpacing.xl,
     alignItems: 'center',
-    justifyContent: 'center',
+  },
+  skyWordmark: {
+    fontFamily: RunnaFonts.headingExtraBold,
+    fontSize: 28,
+    color: '#FFFFFF',
+    letterSpacing: -0.8,
   },
   skyStage: {
     flex: 1,
@@ -340,28 +382,44 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     position: 'relative',
   },
+  cloudLeftBack: {
+    position: 'absolute',
+    left: 16,
+    bottom: 24,
+    width: 88,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
   cloudLeft: {
     position: 'absolute',
-    left: -18,
-    bottom: -16,
-    width: 110,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    left: -24,
+    bottom: -14,
+    width: 124,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+  },
+  cloudRightBack: {
+    position: 'absolute',
+    right: 22,
+    bottom: 34,
+    width: 92,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   cloudRight: {
     position: 'absolute',
-    right: -14,
+    right: -18,
     bottom: -10,
-    width: 120,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    width: 132,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
   },
   heroMascot: {
-    width: 210,
-    height: 210,
-    marginBottom: -12,
+    marginBottom: -10,
     zIndex: 2,
   },
   risingWhiteSheet: {
@@ -387,10 +445,11 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: RunnaColors.muted,
     textAlign: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
-  letsGoBtn: {
+  sheetButtons: {
     width: '100%',
+    gap: 10,
   },
 
   /* Step 3: Goal Question */
@@ -398,11 +457,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
   backIconBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -414,7 +473,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: {
-    width: '35%',
     height: '100%',
     borderRadius: RunnaRadii.full,
     backgroundColor: RunnaColors.sky,
@@ -425,8 +483,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   smallMascot: {
-    width: 78,
-    height: 78,
     alignSelf: 'center',
   },
   questionTitle: {

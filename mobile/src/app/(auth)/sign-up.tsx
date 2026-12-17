@@ -77,7 +77,7 @@ export default function SignUpScreen() {
           ? 'Your student identity keeps campus errands safe.'
           : 'We’ll send a 6-digit verification code to your OAU email.'
       }
-      progressPct={step === 1 ? 65 : 90}
+      progressPct={step === 1 ? 50 : 75}
       showBack
       footer={
         <View style={styles.footerRow}>

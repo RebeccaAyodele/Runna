@@ -121,6 +121,6 @@ const styles = StyleSheet.create({
   },
   splashHold: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: RunnaColors.sky,
   },
 });
