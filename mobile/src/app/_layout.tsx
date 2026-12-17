@@ -13,14 +13,15 @@ import { useFonts } from 'expo-font';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { LoadingState } from '@/components/ui/ScreenStates';
 import { RunnaColors } from '@/constants/theme';
+import { persistQueryCache, restoreQueryCache } from '@/utils/queryCache';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -29,6 +30,7 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       staleTime: 30_000,
+      gcTime: 1000 * 60 * 60 * 24,
     },
   },
 });
@@ -66,6 +68,7 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [cacheReady, setCacheReady] = useState(false);
   const [fontsLoaded] = useFonts({
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
@@ -76,12 +79,30 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded) {
+    let active = true;
+    restoreQueryCache(queryClient).finally(() => {
+      if (active) setCacheReady(true);
+    });
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        void persistQueryCache(queryClient);
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (fontsLoaded && cacheReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, cacheReady]);
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded || !cacheReady) {
     return null;
   }
 

@@ -17,6 +17,7 @@ import {
   setStoredToken,
 } from '@/auth/storage';
 import type { UserDto } from '@/types/api';
+import { clearQueryCache } from '@/utils/queryCache';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await clearStoredToken();
+    await clearQueryCache();
     setToken(null);
     setUser(null);
     setSessionError(null);
