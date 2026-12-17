@@ -54,27 +54,49 @@ export default function WelcomeScreen() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [goal, setGoal] = useState<GoalOption>('run');
 
-  const swipeBackResponder = useMemo(
+  const swipeResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gesture) =>
-          step > 1 &&
-          gesture.dx > 18 &&
+          Math.abs(gesture.dx) > 18 &&
           Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
         onPanResponderRelease: (_evt, gesture) => {
           if (gesture.dx > 60 && step > 1) {
             triggerLightImpact();
             setStep((prev) => (prev === 3 ? 2 : 1));
+          } else if (gesture.dx < -60 && step < 3) {
+            triggerLightImpact();
+            setStep((prev) => (prev === 1 ? 2 : 3));
           }
         },
       }),
     [step],
   );
 
+  const renderStepDots = () => (
+    <View style={styles.dotsRow} accessibilityLabel={`Step ${step} of 3`}>
+      {([1, 2, 3] as const).map((s) => {
+        const active = s === step;
+        return (
+          <Pressable
+            key={s}
+            onPress={() => {
+              triggerSelectionHaptic();
+              setStep(s);
+            }}
+            hitSlop={8}
+            accessibilityLabel={`Go to onboarding step ${s}`}
+            style={[styles.dot, active && styles.dotActive]}
+          />
+        );
+      })}
+    </View>
+  );
+
   // Step 1: Duolingo-style Cerulean Sky Mascot Hero (first impression)
   if (step === 1) {
     return (
-      <View style={styles.skyRoot}>
+      <View {...swipeResponder.panHandlers} style={styles.skyRoot}>
         <View
           style={[
             styles.skyHeaderRow,
@@ -107,6 +129,7 @@ export default function WelcomeScreen() {
             Verified @oauife.edu.ng accounts, clear photo proof, and fast campus
             runs.
           </Text>
+          {renderStepDots()}
           <View style={styles.sheetButtons}>
             <Button
               title="Get Started"
@@ -130,7 +153,7 @@ export default function WelcomeScreen() {
   if (step === 2) {
     return (
       <View
-        {...swipeBackResponder.panHandlers}
+        {...swipeResponder.panHandlers}
         style={[
           styles.whiteRoot,
           {
@@ -193,6 +216,7 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={styles.bottomButtons}>
+          {renderStepDots()}
           <Button
             title="Let’s Go"
             onPress={() => {
@@ -213,7 +237,7 @@ export default function WelcomeScreen() {
   // Step 3: Goal Question (25% progress bar -> Sign Up 50% -> 75% -> Verify 100%)
   return (
     <View
-      {...swipeBackResponder.panHandlers}
+      {...swipeResponder.panHandlers}
       style={[
         styles.whiteRoot,
         {
@@ -279,6 +303,7 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.bottomButtons}>
+        {renderStepDots()}
         <Button
           title="Next"
           onPress={() => {
@@ -527,5 +552,24 @@ const styles = StyleSheet.create({
   optionLabelSelected: {
     fontFamily: RunnaFonts.bodyBold,
     color: RunnaColors.skyDark,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#D5DCE6',
+  },
+  dotActive: {
+    width: 22,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: RunnaColors.sky,
   },
 });
