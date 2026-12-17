@@ -2,11 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
-import { ImageIcon, LocationIcon, StarIcon } from "@/components/icons";
+import { ArrowLeftIcon, ImageIcon, StarIcon, VerifiedIcon } from "@/components/icons";
 import { ApiError, getTask, type Task } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import { formatDateTime, formatDeadline, formatDistance, formatNaira, formatRating } from "@/lib/format";
-import { AppHeader } from "../../_components/app-header";
+import {
+  formatDateTime,
+  formatDeadline,
+  formatNaira,
+  formatRating,
+} from "@/lib/format";
 import { DisputeSheet } from "../../_components/dispute-sheet";
 import { RateTaskForm } from "../../_components/rate-task-form";
 import { StatusTimeline } from "../../_components/status-timeline";
@@ -18,10 +22,27 @@ type TaskPageProps = { params: Promise<{ id: string }> };
 
 const DISPUTABLE_STATUSES = new Set(["claimed", "in_progress", "completed"]);
 
+const TIER_SHORT: Record<string, string> = {
+  new: "New",
+  established: "Established",
+  trusted: "Trusted",
+};
+
 function roleFor(task: Task, userId: string): ViewerRole {
   if (task.poster.id === userId) return "poster";
   if (task.doer?.id === userId) return "doer";
   return "visitor";
+}
+
+function parseRouteStops(locationName: string): {
+  from: string;
+  to: string | null;
+} {
+  const parts = locationName.split(/\s*(?:→|->| to )\s*/i).filter(Boolean);
+  if (parts.length >= 2) {
+    return { from: parts[0], to: parts.slice(1).join(" → ") };
+  }
+  return { from: locationName, to: null };
 }
 
 export default async function TaskPage({ params }: TaskPageProps) {
@@ -32,127 +53,212 @@ export default async function TaskPage({ params }: TaskPageProps) {
   try {
     task = await getTask(token, id);
   } catch (error) {
-    // A task that's gone is a 404, not a broken app — `not-found.tsx` says so
-    // properly instead of the error boundary blaming the server.
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
 
   const role = roleFor(task, user.id);
-  const distance = formatDistance(task.distanceMeters);
   const deadline = formatDeadline(task.deadlineAt);
   const posterRating = formatRating(task.poster.avgRating);
-  const canDispute = DISPUTABLE_STATUSES.has(task.status) && role !== "visitor";
+  const canDispute =
+    DISPUTABLE_STATUSES.has(task.status) && role !== "visitor";
+  const stops = parseRouteStops(task.locationName);
 
-  return <>
-    <AppHeader title="Task details" backHref="/explore" />
-
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 md:px-8 md:py-10">
-      <article className="relative overflow-hidden rounded-2xl bg-white p-6 shadow-runna-card">
-        {/* The route motif as a watermark — low enough not to compete with the
-            text, present enough that the card reads as part of the same family
-            as the timeline below it. */}
-        <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute -bottom-8 -right-8 size-40 opacity-5">
-          <path d="M10 90 Q 50 10 90 90" fill="none" stroke="currentColor" strokeWidth="4" strokeDasharray="8 8" className="text-runna-blue" />
-        </svg>
-
-        <div className="relative flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-4">
-            <h2 className="font-heading text-2xl font-bold leading-tight text-runna-ink">{task.title}</h2>
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              <span className="rounded-lg bg-runna-coral px-3 py-1.5 font-heading text-lg font-extrabold leading-none text-white">{formatNaira(task.totalPrice)}</span>
-              {distance ? <span className="flex items-center gap-1 rounded-full bg-runna-blue/10 px-2 py-1 text-sm font-semibold tracking-[0.02em] text-runna-blue">
-                <LocationIcon className="size-3.5" />
-                {distance}
-              </span> : null}
-            </div>
-          </div>
-
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-runna-slate">
-            <div className="flex gap-1">
-              <dt className="text-runna-muted">Task</dt>
-              <dd className="font-semibold">{formatNaira(task.taskPrice)}</dd>
-            </div>
-            <div className="flex gap-1">
-              <dt className="text-runna-muted">Transport</dt>
-              <dd className="font-semibold">{formatNaira(task.transportEstimate)}</dd>
-            </div>
-            {task.locationName ? <div className="flex gap-1">
-              <dt className="text-runna-muted">Where</dt>
-              <dd className="font-semibold">{task.locationName}</dd>
-            </div> : null}
-            {deadline ? <div className="flex gap-1">
-              <dt className="text-runna-muted">Needed</dt>
-              <dd className="font-semibold">{deadline}</dd>
-            </div> : null}
-          </dl>
-
+  return (
+    <div className="mx-auto flex min-h-svh w-full max-w-[480px] flex-col bg-white md:my-6 md:min-h-0 md:max-w-2xl md:overflow-hidden md:rounded-[28px] md:shadow-runna-card">
+      {/* Cerulean Sky Visual Route Hero */}
+      <header className="bg-runna-blue px-5 pt-5 pb-10 text-white md:px-7">
+        <div className="flex items-center justify-between">
           <Link
-            href={`/users/${task.poster.id}`}
-            className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-runna-blue-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
+            href="/explore"
+            aria-label="Back to Explore"
+            className="flex size-10 items-center justify-center rounded-full bg-white/16 text-white transition hover:bg-white/24"
           >
-            <Avatar name={task.poster.fullName} src={task.poster.avatarUrl} size={40} />
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold text-runna-ink">{task.poster.fullName}</span>
-              <span className="flex items-center gap-1 text-sm text-runna-muted">
-                {posterRating ? <>
-                  <StarIcon className="size-3.5 text-runna-star" filled />
-                  {posterRating} student rating
-                </> : "New to Runna"}
-              </span>
-            </span>
+            <ArrowLeftIcon className="size-5" />
           </Link>
-        </div>
-      </article>
-
-      <section aria-label="Progress" className="mt-8">
-        <StatusTimeline status={task.status} />
-      </section>
-
-      <section className="mt-8 flex flex-col gap-4">
-        <div>
-          <h3 className="font-heading text-lg font-semibold text-runna-ink">What&rsquo;s needed</h3>
-          {/* Task text is student-written. React escapes it on render, and it's
-              never passed through `dangerouslySetInnerHTML` anywhere. */}
-          <p className="mt-1.5 whitespace-pre-line text-base leading-6 text-runna-slate">{task.description}</p>
+          <span className="text-[15px] font-bold">Task Details</span>
+          <span className="size-10" aria-hidden="true" />
         </div>
 
-        <div className="rounded-xl border border-runna-outline bg-white p-4">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.08em] text-runna-muted">Proof required</h3>
-          <p className="mt-1 text-base leading-6 text-runna-ink">{task.proofRequirement}</p>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="font-heading text-4xl font-extrabold tracking-tight tabular-nums">
+            {formatNaira(task.totalPrice)}
+          </p>
+          {deadline ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-runna-coral px-3 py-1.5 text-xs font-bold text-white">
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" strokeLinecap="round" />
+              </svg>
+              {deadline}
+            </span>
+          ) : (
+            <span className="rounded-full bg-white/16 px-3 py-1.5 text-xs font-semibold text-white">
+              Flexible time
+            </span>
+          )}
         </div>
 
-        {task.proofPhotoUrl ? <div className="rounded-xl border border-runna-outline bg-white p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-runna-muted">
-            <ImageIcon className="size-4" />
-            Proof submitted
-          </h3>
-          <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-xl bg-runna-blue-mist">
-            <Image
-              src={task.proofPhotoUrl}
-              alt={`Proof photo for ${task.title}`}
-              fill
-              sizes="(min-width: 768px) 640px, 100vw"
-              className="object-cover"
+        <div className="mt-4 rounded-2xl bg-white/12 px-3.5 py-3">
+          <svg
+            aria-hidden="true"
+            width="100%"
+            height="18"
+            viewBox="0 0 300 18"
+          >
+            <circle cx="8" cy="9" r="4.5" fill="#FFC107" />
+            <line
+              x1="19"
+              y1="9"
+              x2="281"
+              y2="9"
+              stroke="#7DD3FC"
+              strokeWidth="2.4"
+              className="route-dash-flow"
             />
+            <circle
+              cx="292"
+              cy="9"
+              r="4.5"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.4"
+            />
+          </svg>
+          <div className="mt-1 flex items-center justify-between gap-3 text-[13px] font-bold">
+            <span className="truncate">A · {stops.from}</span>
+            {stops.to ? (
+              <span className="truncate text-right">B · {stops.to}</span>
+            ) : null}
           </div>
-          {task.completedAt ? <p className="mt-2 text-sm text-runna-muted">Submitted {formatDateTime(task.completedAt)}</p> : null}
-        </div> : null}
-      </section>
+        </div>
+      </header>
 
-      <section aria-label="Actions" className="mt-8 flex flex-col gap-3">
+      {/* Rising Pure White Sheet */}
+      <main className="-mt-5 flex flex-1 flex-col gap-5 rounded-t-[28px] bg-white px-5 pt-6 pb-28 md:px-7 md:pb-8">
+        <section aria-label="Progress">
+          <StatusTimeline status={task.status} />
+        </section>
+
+        <div>
+          <h1 className="font-heading text-[21px] leading-7 font-bold text-runna-ink">
+            {task.title}
+          </h1>
+          <p className="mt-2 whitespace-pre-line text-[15.5px] leading-[23px] text-runna-slate">
+            {task.description}
+          </p>
+        </div>
+
+        {task.proofRequirement ? (
+          <div className="flex items-start gap-3 rounded-2xl border-[1.5px] border-dashed border-runna-aqua bg-runna-blue-mist p-3.5">
+            <svg
+              aria-hidden="true"
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="mt-0.5 shrink-0 text-runna-blue"
+            >
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            <div>
+              <h2 className="text-sm font-bold text-runna-blue">
+                Proof required
+              </h2>
+              <p className="mt-0.5 text-[13.5px] leading-5 font-medium text-runna-ink">
+                {task.proofRequirement}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {task.proofPhotoUrl ? (
+          <div className="rounded-2xl border border-runna-outline bg-runna-paper p-4">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-runna-success">
+              <ImageIcon className="size-4" />
+              Submitted proof photo
+            </h2>
+            <div className="relative mt-3 aspect-video w-full overflow-hidden rounded-xl bg-runna-blue-mist">
+              <Image
+                src={task.proofPhotoUrl}
+                alt={`Proof photo for ${task.title}`}
+                fill
+                sizes="(min-width: 768px) 640px, 100vw"
+                className="object-cover"
+              />
+            </div>
+            {task.completedAt ? (
+              <p className="mt-2 text-xs text-runna-muted">
+                Submitted {formatDateTime(task.completedAt)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Requester Card */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-runna-paper px-3.5 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar
+              name={task.poster.fullName}
+              src={task.poster.avatarUrl}
+              size={42}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[14.5px] font-bold text-runna-ink">
+                {task.poster.fullName}
+                {role === "poster" ? " (You)" : ""}
+              </p>
+              <p className="inline-flex items-center gap-1 text-xs font-semibold text-runna-blue">
+                <VerifiedIcon className="size-3.5" />
+                {posterRating ? `${posterRating} rating` : "Verified OAU student"}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-runna-yellow-soft px-2.5 py-1 text-[11.5px] font-bold text-runna-yellow-text">
+            <StarIcon className="size-3 text-amber-500" filled />
+            {TIER_SHORT[task.poster.trustTier] ?? "New"}
+          </span>
+        </div>
+
+        {canDispute ? (
+          <div className="pt-1">
+            <DisputeSheet taskId={task.id} />
+          </div>
+        ) : null}
+
+        {task.status === "confirmed" && role !== "visitor" ? (
+          <section className="pt-2">
+            <RateTaskForm
+              taskId={task.id}
+              subject={role === "poster" ? task.doer : task.poster}
+            />
+          </section>
+        ) : null}
+      </main>
+
+      {/* Sticky Bottom Thumb-Zone Action Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-runna-outline bg-white px-5 py-3 md:static md:max-w-none md:px-7 md:py-4">
         <TaskActions
           taskId={task.id}
           status={task.status}
           role={role}
-          hasProofRequirement={Boolean(task.proofRequirement && task.proofRequirement.trim().length > 0)}
+          totalPrice={task.totalPrice}
+          hasProofRequirement={Boolean(
+            task.proofRequirement && task.proofRequirement.trim().length > 0,
+          )}
         />
-        {canDispute ? <DisputeSheet taskId={task.id} /> : null}
-      </section>
-
-      {task.status === "confirmed" && role !== "visitor" ? <section className="mt-8">
-        <RateTaskForm taskId={task.id} subject={role === "poster" ? task.doer : task.poster} />
-      </section> : null}
-    </main>
-  </>;
+      </div>
+    </div>
+  );
 }
