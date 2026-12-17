@@ -10,7 +10,6 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Image } from 'expo-image';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -19,6 +18,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { RunnaColors } from '@/constants/theme';
 import { persistQueryCache, restoreQueryCache } from '@/utils/queryCache';
@@ -60,11 +60,7 @@ function RootNavigator({ appReady }: { appReady: boolean }) {
   if (status === 'loading') {
     return (
       <View style={styles.splashHold}>
-        <Image
-          source={require('@/assets/images/pip-wave.png')}
-          style={styles.splashMascot}
-          contentFit="contain"
-        />
+        <AnimatedPip size={170} variant="wave" />
       </View>
     );
   }
@@ -110,11 +106,7 @@ export default function RootLayout() {
   if (!appReady) {
     return (
       <View style={styles.splashHold}>
-        <Image
-          source={require('@/assets/images/pip-wave.png')}
-          style={styles.splashMascot}
-          contentFit="contain"
-        />
+        <AnimatedPip size={170} variant="wave" />
       </View>
     );
   }
@@ -141,9 +133,5 @@ const styles = StyleSheet.create({
     backgroundColor: RunnaColors.sky,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  splashMascot: {
-    width: 170,
-    height: 170,
   },
 });

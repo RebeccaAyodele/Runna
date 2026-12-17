@@ -1,8 +1,8 @@
 import { Redirect } from 'expo-router';
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { RunnaColors } from '@/constants/theme';
 
 export default function Index() {
@@ -11,11 +11,7 @@ export default function Index() {
   if (status === 'loading') {
     return (
       <View style={styles.skyBoot}>
-        <Image
-          source={require('@/assets/images/pip-wave.png')}
-          style={styles.mascot}
-          contentFit="contain"
-        />
+        <AnimatedPip size={170} variant="wave" />
       </View>
     );
   }
@@ -33,9 +29,5 @@ const styles = StyleSheet.create({
     backgroundColor: RunnaColors.sky,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  mascot: {
-    width: 170,
-    height: 170,
   },
 });
