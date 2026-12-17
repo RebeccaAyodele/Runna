@@ -4,33 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AssignmentIcon, ExploreIcon, PersonIcon, PlusIcon } from "@/components/icons";
 
-/**
- * The app's primary navigation, in two forms from one source of truth.
- *
- * On a phone it's the bottom bar from the designs. From `md:` up it becomes a
- * left rail instead — a 480px-wide column of cards with a bottom bar underneath
- * is a phone screenshot stretched onto a monitor, not a desktop layout.
- *
- * The designs' fourth tab is Messages. There's no messaging in the backend
- * contract, so it isn't here: a tab that navigates nowhere is worse than three
- * that work. It slots in as a fourth entry below when the endpoints exist.
- */
-
 const NAV_ITEMS = [
   { href: "/explore", label: "Explore", Icon: ExploreIcon },
-  { href: "/activity", label: "Activity", Icon: AssignmentIcon },
+  { href: "/activity", label: "My Runs", Icon: AssignmentIcon },
   { href: "/profile", label: "Profile", Icon: PersonIcon },
 ] as const;
 
-/**
- * A tab owns its own subtree: `/tasks/abc` keeps Explore lit rather than lighting
- * nothing, so the bar always shows where you are.
- */
 function useActiveHref(): string | null {
   const pathname = usePathname();
-  const match = NAV_ITEMS.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  const match = NAV_ITEMS.find(
+    ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+  );
   if (match) return match.href;
-  // Task screens are reached from the feed, so they belong to Explore.
   if (pathname.startsWith("/tasks")) return "/explore";
   if (pathname.startsWith("/users")) return "/profile";
   return null;
@@ -38,61 +23,96 @@ function useActiveHref(): string | null {
 
 export function BottomNav() {
   const activeHref = useActiveHref();
+  const pathname = usePathname();
 
-  return <nav
-    aria-label="Main"
-    className="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-20 max-w-[480px] items-center justify-around rounded-t-2xl border-t border-runna-outline bg-white px-4 shadow-runna-nav md:hidden"
-  >
-    {NAV_ITEMS.map(({ href, label, Icon }) => {
-      const active = href === activeHref;
-      return <Link
-        key={href}
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={`flex flex-col items-center justify-center rounded-xl px-4 py-1.5 transition-transform duration-200 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue ${active ? "bg-runna-coral text-white" : "text-runna-slate hover:text-runna-blue"}`}
+  // Hide the floating tab bar on focused modal/detail flows so sticky bottom CTAs own the thumb zone
+  if (pathname.startsWith("/tasks/")) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 mx-auto flex max-w-[480px] items-center gap-2.5 px-4 md:hidden">
+      <nav
+        aria-label="Main"
+        className="pointer-events-auto flex h-[60px] flex-1 items-center justify-between rounded-full border border-runna-blue/10 bg-white p-1.5 shadow-runna-nav"
       >
-        <Icon className="size-6" filled={active} />
-        <span className="mt-1 text-sm font-semibold tracking-[0.02em]">{label}</span>
-      </Link>;
-    })}
-  </nav>;
-}
-
-export function SideNav() {
-  const activeHref = useActiveHref();
-
-  return <div className="hidden w-64 shrink-0 border-r border-runna-outline bg-white md:block">
-    <div className="sticky top-0 flex h-svh flex-col p-5">
-      <Link
-        href="/explore"
-        aria-label="Runna home"
-        className="flex items-center gap-2 rounded-lg px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
-      >
-        <span className="font-heading text-2xl font-extrabold tracking-tight text-runna-blue">Runna</span>
-      </Link>
-
-      <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
         {NAV_ITEMS.map(({ href, label, Icon }) => {
           const active = href === activeHref;
-          return <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-3 py-3 font-semibold tracking-[0.02em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue ${active ? "bg-runna-coral text-white" : "text-runna-slate hover:bg-runna-blue-soft hover:text-runna-ink"}`}
-          >
-            <Icon className="size-6" filled={active} />
-            {label}
-          </Link>;
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue ${
+                active
+                  ? "bg-runna-blue text-white"
+                  : "text-runna-muted hover:text-runna-ink"
+              }`}
+            >
+              <Icon className="size-[19px]" filled={active} />
+              <span>{label}</span>
+            </Link>
+          );
         })}
       </nav>
 
       <Link
         href="/tasks/new"
-        className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-runna-coral px-4 py-3.5 font-heading text-lg font-semibold text-white shadow-runna-button transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-coral"
+        aria-label="Post an errand"
+        className="pointer-events-auto flex size-[58px] shrink-0 items-center justify-center rounded-full bg-runna-blue text-white shadow-runna-button transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
       >
-        <PlusIcon className="size-5" />
-        Post a task
+        <PlusIcon className="size-6" />
       </Link>
     </div>
-  </div>;
+  );
+}
+
+export function SideNav() {
+  const activeHref = useActiveHref();
+
+  return (
+    <div className="hidden w-64 shrink-0 border-r border-runna-outline bg-white md:block">
+      <div className="sticky top-0 flex h-svh flex-col p-5">
+        <Link
+          href="/explore"
+          aria-label="Runna home"
+          className="flex items-center justify-between rounded-lg px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
+        >
+          <span className="font-heading text-2xl font-extrabold tracking-tight text-runna-blue">
+            Runna
+          </span>
+          <span className="rounded-full bg-runna-yellow-soft px-2.5 py-0.5 text-[11px] font-bold text-runna-yellow-text">
+            OAU
+          </span>
+        </Link>
+
+        <nav aria-label="Main" className="mt-8 flex flex-col gap-1.5">
+          {NAV_ITEMS.map(({ href, label, Icon }) => {
+            const active = href === activeHref;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue ${
+                  active
+                    ? "bg-runna-blue text-white"
+                    : "text-runna-slate hover:bg-runna-blue-mist hover:text-runna-ink"
+                }`}
+              >
+                <Icon className="size-5" filled={active} />
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <Link
+          href="/tasks/new"
+          className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-runna-blue px-4 py-3.5 font-heading text-base font-bold text-white shadow-runna-button transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-runna-blue"
+        >
+          <PlusIcon className="size-5" />
+          Post an errand
+        </Link>
+      </div>
+    </div>
+  );
 }

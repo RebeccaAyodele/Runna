@@ -5,9 +5,7 @@ import { BottomNav, SideNav } from "./_components/app-nav";
 
 export const metadata = {
   title: "Runna",
-  // The installed app fills the notch area, so the bar behind it gets the brand
-  // blue rather than the browser's default white.
-  themeColor: "#1550ff",
+  themeColor: "#0284c7",
 };
 
 /**

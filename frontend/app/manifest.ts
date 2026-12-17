@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f7f8fb",
-    theme_color: "#1550ff",
+    background_color: "#f7f9fc",
+    theme_color: "#0284c7",
     categories: ["productivity", "lifestyle", "social"],
     icons: [
       { src: "/icons/runna-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
