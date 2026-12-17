@@ -1,5 +1,4 @@
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useRouter } from 'expo-router';
+import { type Href, usePathname, useRouter } from 'expo-router';
 import { ClipboardList, Compass, Plus, User } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,20 +15,39 @@ import {
   triggerSelectionHaptic,
 } from '@/utils/haptics';
 
-const TAB_CONFIG: Record<
-  string,
-  { label: string; Icon: typeof Compass }
-> = {
-  explore: { label: 'Explore', Icon: Compass },
-  'my-runs': { label: 'My Runs', Icon: ClipboardList },
-  profile: { label: 'Profile', Icon: User },
-};
+const TABS: {
+  key: string;
+  label: string;
+  href: Href;
+  match: string;
+  Icon: typeof Compass;
+}[] = [
+  {
+    key: 'explore',
+    label: 'Explore',
+    href: '/(app)/(tabs)/explore',
+    match: '/explore',
+    Icon: Compass,
+  },
+  {
+    key: 'my-runs',
+    label: 'My Runs',
+    href: '/(app)/(tabs)/my-runs',
+    match: '/my-runs',
+    Icon: ClipboardList,
+  },
+  {
+    key: 'profile',
+    label: 'Profile',
+    href: '/(app)/(tabs)/profile',
+    match: '/profile',
+    Icon: User,
+  },
+];
 
-export function FloatingTabBar({
-  state,
-  navigation,
-}: BottomTabBarProps) {
+export function FloatingTabBar() {
   const router = useRouter();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { isConnected } = useNetworkStatus();
 
@@ -42,33 +60,23 @@ export function FloatingTabBar({
       ]}
     >
       <View style={styles.pillNav}>
-        {state.routes.map((route, index) => {
-          const cfg = TAB_CONFIG[route.name];
-          if (!cfg) return null;
-
-          const isFocused = state.index === index;
-          const Icon = cfg.Icon;
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              triggerSelectionHaptic();
-              navigation.navigate(route.name);
-            }
-          };
+        {TABS.map((tab) => {
+          const isFocused = pathname === tab.match || pathname.endsWith(tab.match);
+          const Icon = tab.Icon;
 
           return (
             <Pressable
-              key={route.key}
-              onPress={onPress}
+              key={tab.key}
+              onPress={() => {
+                if (!isFocused) {
+                  triggerSelectionHaptic();
+                  router.navigate(tab.href);
+                }
+              }}
               style={[styles.tab, isFocused && styles.tabActive]}
               accessibilityRole="tab"
               accessibilityState={{ selected: isFocused }}
-              accessibilityLabel={cfg.label}
+              accessibilityLabel={tab.label}
             >
               <Icon
                 size={18}
@@ -76,7 +84,7 @@ export function FloatingTabBar({
                 strokeWidth={isFocused ? 2.4 : 1.9}
               />
               <Text style={[styles.label, isFocused && styles.labelActive]}>
-                {cfg.label}
+                {tab.label}
               </Text>
             </Pressable>
           );

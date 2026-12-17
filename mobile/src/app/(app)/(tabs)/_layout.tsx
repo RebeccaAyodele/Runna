@@ -5,7 +5,7 @@ import { FloatingTabBar } from '@/components/FloatingTabBar';
 export default function TabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={() => <FloatingTabBar />}
       screenOptions={{
         headerShown: false,
       }}

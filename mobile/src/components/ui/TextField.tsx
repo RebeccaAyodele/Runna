@@ -98,11 +98,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: RunnaColors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: RunnaColors.outlineStrong,
     borderRadius: RunnaRadii.md,
     paddingHorizontal: RunnaSpacing.md,
-    minHeight: 48,
+    minHeight: 50,
   },
   inputWrapMultiline: {
     alignItems: 'flex-start',
@@ -110,8 +110,7 @@ const styles = StyleSheet.create({
     minHeight: 96,
   },
   inputWrapFocused: {
-    borderColor: RunnaColors.blue,
-    borderWidth: 1.5,
+    borderColor: RunnaColors.sky,
   },
   inputWrapError: {
     borderColor: RunnaColors.danger,

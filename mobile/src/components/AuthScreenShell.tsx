@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, MapPin } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -10,10 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card } from '@/components/ui/Card';
-import { RunnaColors, RunnaFonts, RunnaSpacing } from '@/constants/theme';
+import { RouteTrack } from '@/components/RouteTrack';
+import {
+  RunnaColors,
+  RunnaFonts,
+  RunnaRadii,
+  RunnaSpacing,
+} from '@/constants/theme';
 
 interface AuthScreenShellProps {
   title: string;
@@ -31,19 +36,26 @@ export function AuthScreenShell({
   footer,
 }: AuthScreenShellProps) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        style={styles.scrollBg}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <View
+          style={[
+            styles.header,
+            { paddingTop: Math.max(insets.top + 10, 22) },
+          ]}
         >
-          <View style={styles.headerRow}>
+          <View style={styles.topRow}>
             {showBack && router.canGoBack() ? (
               <Pressable
                 onPress={() => router.back()}
@@ -51,13 +63,16 @@ export function AuthScreenShell({
                 accessibilityLabel="Go back"
                 hitSlop={8}
               >
-                <ArrowLeft size={20} color={RunnaColors.ink} />
+                <ArrowLeft size={20} color="#FFFFFF" />
               </Pressable>
             ) : (
-              <View style={styles.brandBadge}>
-                <Text style={styles.brandText}>Runna</Text>
-              </View>
+              <Text style={styles.brandWordmark}>Runna</Text>
             )}
+
+            <View style={styles.campusBadge}>
+              <MapPin size={12} color={RunnaColors.yellowGlow} />
+              <Text style={styles.campusText}>OAU Campus</Text>
+            </View>
           </View>
 
           <View style={styles.titleBlock}>
@@ -65,76 +80,107 @@ export function AuthScreenShell({
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
 
-          <Card style={styles.card}>{children}</Card>
+          <RouteTrack variant="onHero" />
+        </View>
 
+        <View
+          style={[
+            styles.risingSheet,
+            { paddingBottom: Math.max(insets.bottom + 24, 36) },
+          ]}
+        >
+          <View style={styles.formStack}>{children}</View>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  root: {
     flex: 1,
-    backgroundColor: RunnaColors.paper,
+    backgroundColor: RunnaColors.surface,
   },
-  flex: {
+  scrollBg: {
     flex: 1,
+    backgroundColor: RunnaColors.sky,
   },
-  scroll: {
+  scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: RunnaSpacing.lg,
-    paddingTop: RunnaSpacing.md,
-    paddingBottom: RunnaSpacing.xxl,
-    gap: RunnaSpacing.lg,
   },
-  headerRow: {
+  header: {
+    backgroundColor: RunnaColors.sky,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     minHeight: 40,
   },
   backButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: RunnaColors.surface,
-    borderWidth: 1,
-    borderColor: RunnaColors.outline,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandBadge: {
-    backgroundColor: RunnaColors.blueSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 9999,
-  },
-  brandText: {
+  brandWordmark: {
     fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 18,
-    color: RunnaColors.blue,
+    fontSize: 22,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
+  },
+  campusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 193, 7, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 193, 7, 0.45)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RunnaRadii.full,
+  },
+  campusText: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 12,
+    color: RunnaColors.yellowGlow,
   },
   titleBlock: {
-    gap: 6,
+    gap: 5,
   },
   title: {
-    fontFamily: RunnaFonts.heading,
+    fontFamily: RunnaFonts.headingExtraBold,
     fontSize: 28,
-    color: RunnaColors.ink,
+    color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   subtitle: {
     fontFamily: RunnaFonts.body,
-    fontSize: 15,
-    color: RunnaColors.slate,
-    lineHeight: 21,
+    fontSize: 14.5,
+    color: 'rgba(255, 255, 255, 0.88)',
+    lineHeight: 20,
   },
-  card: {
-    gap: RunnaSpacing.md,
+  risingSheet: {
+    flex: 1,
+    backgroundColor: RunnaColors.surface,
+    borderTopLeftRadius: RunnaRadii.xl,
+    borderTopRightRadius: RunnaRadii.xl,
+    paddingHorizontal: RunnaSpacing.xl,
+    paddingTop: 24,
+    justifyContent: 'space-between',
+    gap: 20,
+  },
+  formStack: {
+    gap: 15,
   },
   footer: {
     alignItems: 'center',
-    paddingTop: RunnaSpacing.xs,
+    paddingTop: 4,
   },
 });
