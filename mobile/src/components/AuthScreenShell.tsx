@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, MapPin } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -12,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RouteTrack } from '@/components/RouteTrack';
 import {
   RunnaColors,
   RunnaFonts,
@@ -20,10 +20,14 @@ import {
   RunnaSpacing,
 } from '@/constants/theme';
 
+const PIP_WAVE = require('@/assets/images/pip-wave.png');
+
 interface AuthScreenShellProps {
   title: string;
   subtitle: string;
   showBack?: boolean;
+  progressPct?: number;
+  showMascot?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -31,7 +35,9 @@ interface AuthScreenShellProps {
 export function AuthScreenShell({
   title,
   subtitle,
-  showBack = false,
+  showBack = true,
+  progressPct,
+  showMascot = false,
   children,
   footer,
 }: AuthScreenShellProps) {
@@ -44,54 +50,61 @@ export function AuthScreenShell({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        style={styles.scrollBg}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top + 10, 20),
+            paddingBottom: Math.max(insets.bottom + 24, 34),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View
-          style={[
-            styles.header,
-            { paddingTop: Math.max(insets.top + 10, 22) },
-          ]}
-        >
-          <View style={styles.topRow}>
-            {showBack && router.canGoBack() ? (
-              <Pressable
-                onPress={() => router.back()}
-                style={styles.backButton}
-                accessibilityLabel="Go back"
-                hitSlop={8}
-              >
-                <ArrowLeft size={20} color="#FFFFFF" />
-              </Pressable>
-            ) : (
-              <Text style={styles.brandWordmark}>Runna</Text>
-            )}
+        <View style={styles.topBar}>
+          {showBack && router.canGoBack() ? (
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.backBtn}
+              accessibilityLabel="Go back"
+              hitSlop={10}
+            >
+              <ChevronLeft size={24} color={RunnaColors.ink} />
+            </Pressable>
+          ) : (
+            <View style={styles.backPlaceholder} />
+          )}
 
-            <View style={styles.campusBadge}>
-              <MapPin size={12} color={RunnaColors.yellowGlow} />
-              <Text style={styles.campusText}>OAU Campus</Text>
+          {typeof progressPct === 'number' ? (
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${Math.min(100, Math.max(10, progressPct))}%` },
+                ]}
+              />
             </View>
-          </View>
-
-          <View style={styles.titleBlock}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
-          </View>
-
-          <RouteTrack variant="onHero" />
+          ) : (
+            <View style={styles.oauPill}>
+              <Text style={styles.oauPillText}>OAU Verified</Text>
+            </View>
+          )}
         </View>
 
-        <View
-          style={[
-            styles.risingSheet,
-            { paddingBottom: Math.max(insets.bottom + 24, 36) },
-          ]}
-        >
-          <View style={styles.formStack}>{children}</View>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        <View style={styles.headerBlock}>
+          {showMascot ? (
+            <Image
+              source={PIP_WAVE}
+              style={styles.mascot}
+              contentFit="contain"
+            />
+          ) : null}
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
+
+        <View style={styles.formStack}>{children}</View>
+
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -102,85 +115,78 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: RunnaColors.surface,
   },
-  scrollBg: {
-    flex: 1,
-    backgroundColor: RunnaColors.sky,
-  },
   scrollContent: {
     flexGrow: 1,
-  },
-  header: {
-    backgroundColor: RunnaColors.sky,
     paddingHorizontal: RunnaSpacing.xl,
-    paddingBottom: 24,
-    gap: 14,
+    gap: 20,
   },
-  topRow: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 40,
+    gap: 12,
+    minHeight: 38,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    alignItems: 'center',
+  backBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  brandWordmark: {
-    fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 22,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+  backPlaceholder: {
+    width: 38,
+    height: 38,
   },
-  campusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255, 193, 7, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 193, 7, 0.45)',
+  progressTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: RunnaRadii.full,
+    backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: RunnaRadii.full,
+    backgroundColor: RunnaColors.sky,
+  },
+  oauPill: {
+    backgroundColor: RunnaColors.yellowSoft,
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: RunnaRadii.full,
   },
-  campusText: {
+  oauPillText: {
     fontFamily: RunnaFonts.bodyBold,
     fontSize: 12,
-    color: RunnaColors.yellowGlow,
+    color: RunnaColors.yellowText,
   },
-  titleBlock: {
-    gap: 5,
+  headerBlock: {
+    gap: 6,
+  },
+  mascot: {
+    width: 72,
+    height: 72,
+    marginBottom: 4,
   },
   title: {
     fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 28,
-    color: '#FFFFFF',
+    fontSize: 27,
+    lineHeight: 33,
+    color: RunnaColors.ink,
     letterSpacing: -0.4,
   },
   subtitle: {
     fontFamily: RunnaFonts.body,
-    fontSize: 14.5,
-    color: 'rgba(255, 255, 255, 0.88)',
-    lineHeight: 20,
-  },
-  risingSheet: {
-    flex: 1,
-    backgroundColor: RunnaColors.surface,
-    borderTopLeftRadius: RunnaRadii.xl,
-    borderTopRightRadius: RunnaRadii.xl,
-    paddingHorizontal: RunnaSpacing.xl,
-    paddingTop: 24,
-    justifyContent: 'space-between',
-    gap: 20,
+    fontSize: 15,
+    lineHeight: 21,
+    color: RunnaColors.muted,
   },
   formStack: {
     gap: 15,
   },
   footer: {
+    marginTop: 'auto',
     alignItems: 'center',
-    paddingTop: 4,
+    paddingTop: 12,
   },
 });

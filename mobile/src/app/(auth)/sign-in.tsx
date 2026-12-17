@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
 
 import { login } from '@/api/auth';
 import { ApiError } from '@/api/client';
@@ -12,12 +12,14 @@ import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { TextField } from '@/components/ui/TextField';
 import { RunnaColors, RunnaFonts, RunnaSpacing } from '@/constants/theme';
+import { triggerSuccessHaptic } from '@/utils/haptics';
 import { signInSchema, type SignInFormValues } from '@/utils/validation';
 
 export default function SignInScreen() {
   const router = useRouter();
   const { signInWithToken } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const {
     control,
@@ -37,6 +39,7 @@ export default function SignInScreen() {
 
     try {
       const result = await login({ schoolEmail, password: values.password });
+      triggerSuccessHaptic();
       await signInWithToken(result.token, result.user);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
@@ -54,8 +57,9 @@ export default function SignInScreen() {
 
   return (
     <AuthScreenShell
-      title="Welcome back"
+      title="Welcome back!"
       subtitle="Sign in with your OAU student email to post or run campus errands."
+      showMascot
       footer={
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>New to Runna?</Text>
@@ -79,6 +83,8 @@ export default function SignInScreen() {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
@@ -92,11 +98,14 @@ export default function SignInScreen() {
         name="password"
         render={({ field: { onChange, onBlur, value } }) => (
           <TextField
+            ref={passwordRef}
             label="Password"
             placeholder="Enter your password"
             isPassword
             autoCapitalize="none"
             autoComplete="password"
+            returnKeyType="done"
+            onSubmitEditing={() => void onSubmit()}
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
@@ -107,7 +116,7 @@ export default function SignInScreen() {
 
       <View style={styles.forgotRow}>
         <Link href="/(auth)/forgot-password" asChild>
-          <Pressable hitSlop={8}>
+          <Pressable hitSlop={10}>
             <Text style={styles.forgotLink}>Forgot password?</Text>
           </Pressable>
         </Link>
@@ -124,8 +133,8 @@ const styles = StyleSheet.create({
   },
   forgotLink: {
     fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 13,
-    color: RunnaColors.blue,
+    fontSize: 13.5,
+    color: RunnaColors.sky,
   },
   footerRow: {
     flexDirection: 'row',
@@ -138,8 +147,8 @@ const styles = StyleSheet.create({
     color: RunnaColors.slate,
   },
   footerLink: {
-    fontFamily: RunnaFonts.bodySemiBold,
+    fontFamily: RunnaFonts.bodyBold,
     fontSize: 14,
-    color: RunnaColors.blue,
+    color: RunnaColors.sky,
   },
 });

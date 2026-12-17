@@ -95,6 +95,8 @@ export default function VerifyEmailScreen() {
     <AuthScreenShell
       title="Check your email"
       subtitle={`Enter the 6-digit verification code sent to ${normalizedEmail}.`}
+      progressPct={100}
+      showMascot
       showBack
     >
       <FormAlert message={serverError} tone="error" />

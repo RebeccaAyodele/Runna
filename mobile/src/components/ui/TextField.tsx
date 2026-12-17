@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ComponentRef, type Ref, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -21,6 +21,7 @@ interface TextFieldProps extends TextInputProps {
   error?: string;
   hint?: string;
   isPassword?: boolean;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 }
 
 export function TextField({
@@ -28,6 +29,7 @@ export function TextField({
   error,
   hint,
   isPassword = false,
+  ref,
   style,
   multiline,
   ...props
@@ -47,6 +49,7 @@ export function TextField({
         ]}
       >
         <TextInput
+          ref={ref}
           placeholderTextColor={RunnaColors.muted}
           secureTextEntry={isPassword ? hidden : false}
           multiline={multiline}

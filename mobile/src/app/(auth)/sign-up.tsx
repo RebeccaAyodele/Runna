@@ -71,12 +71,13 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreenShell
-      title={step === 1 ? 'Who are you?' : 'Verify your OAU email'}
+      title={step === 1 ? 'Who are you?' : 'Set up your account'}
       subtitle={
         step === 1
-          ? 'Step 1 of 2 · Your student identity keeps Runna safe.'
-          : 'Step 2 of 2 · We’ll send a 6-digit code to your student email.'
+          ? 'Your student identity keeps campus errands safe.'
+          : 'We’ll send a 6-digit verification code to your OAU email.'
       }
+      progressPct={step === 1 ? 65 : 90}
       showBack
       footer={
         <View style={styles.footerRow}>
@@ -89,12 +90,6 @@ export default function SignUpScreen() {
         </View>
       }
     >
-      {/* 2-Step Progress Bar */}
-      <View style={styles.progressRow}>
-        <View style={[styles.seg, styles.segActive]} />
-        <View style={[styles.seg, step === 2 ? styles.segActive : styles.segIdle]} />
-      </View>
-
       <FormAlert message={serverError} />
 
       {step === 1 ? (
