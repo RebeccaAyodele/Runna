@@ -5,8 +5,20 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { createTask, getTask, listTasks } from '@/api/tasks';
+import {
+  cancelTask,
+  claimTask,
+  completeTask,
+  confirmTask,
+  createTask,
+  disputeTask,
+  getTask,
+  listTasks,
+  startTask,
+  type ProofPhotoInput,
+} from '@/api/tasks';
 import { profileKeys } from '@/hooks/useProfile';
+import type { TaskResponse } from '@/types/api';
 
 export const taskKeys = {
   all: ['tasks'] as const,
@@ -53,4 +65,45 @@ export function useCreateTask() {
       void queryClient.invalidateQueries({ queryKey: profileKeys.all });
     },
   });
+}
+
+function useTaskTransition<TVariables extends { taskId: string }>(
+  mutationFn: (variables: TVariables) => Promise<TaskResponse>
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn,
+    onSuccess: (res) => {
+      queryClient.setQueryData(taskKeys.detail(res.task.id), res.task);
+      void queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: profileKeys.all });
+    },
+  });
+}
+
+export function useClaimTask() {
+  return useTaskTransition<{ taskId: string }>(({ taskId }) => claimTask(taskId));
+}
+
+export function useStartTask() {
+  return useTaskTransition<{ taskId: string }>(({ taskId }) => startTask(taskId));
+}
+
+export function useCompleteTask() {
+  return useTaskTransition<{ taskId: string; photo?: ProofPhotoInput }>(
+    ({ taskId, photo }) => completeTask(taskId, photo)
+  );
+}
+
+export function useConfirmTask() {
+  return useTaskTransition<{ taskId: string }>(({ taskId }) => confirmTask(taskId));
+}
+
+export function useDisputeTask() {
+  return useTaskTransition<{ taskId: string }>(({ taskId }) => disputeTask(taskId));
+}
+
+export function useCancelTask() {
+  return useTaskTransition<{ taskId: string }>(({ taskId }) => cancelTask(taskId));
 }
