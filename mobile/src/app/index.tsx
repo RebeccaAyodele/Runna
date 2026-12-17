@@ -14,5 +14,5 @@ export default function Index() {
     return <Redirect href="/(app)/(tabs)/explore" />;
   }
 
-  return <Redirect href="/(auth)/sign-in" />;
+  return <Redirect href="/(auth)/welcome" />;
 }

@@ -44,7 +44,7 @@ function RootNavigator({ appReady }: { appReady: boolean }) {
 
     const inAuthGroup = segments[0] === '(auth)';
     if (status === 'unauthenticated' && !inAuthGroup) {
-      router.replace('/(auth)/sign-in');
+      router.replace('/(auth)/welcome');
     } else if (status === 'authenticated' && inAuthGroup) {
       router.replace('/(app)/(tabs)/explore');
     }
