@@ -55,6 +55,8 @@ export default function ForgotPasswordScreen() {
     <AuthScreenShell
       title="Reset your password"
       subtitle="Enter your OAU student email and we’ll send you a 6-digit reset code."
+      progressPct={30}
+      showMascot
       showBack
     >
       <FormAlert message={serverError} />
