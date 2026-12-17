@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import {
   KeyboardAvoidingView,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -32,6 +33,7 @@ interface AuthScreenShellProps {
   title: string;
   subtitle: string;
   showBack?: boolean;
+  onBack?: () => void;
   progressPct?: number;
   showMascot?: boolean;
   children: ReactNode;
@@ -42,6 +44,7 @@ export function AuthScreenShell({
   title,
   subtitle,
   showBack = true,
+  onBack,
   progressPct,
   showMascot = false,
   children,
@@ -49,6 +52,31 @@ export function AuthScreenShell({
 }: AuthScreenShellProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const canNavigateBack = Boolean(onBack || router.canGoBack());
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else if (router.canGoBack()) {
+      router.back();
+    }
+  };
+
+  const swipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          showBack &&
+          canNavigateBack &&
+          gesture.dx > 18 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+        onPanResponderRelease: (_evt, gesture) => {
+          if (gesture.dx > 60 && showBack && canNavigateBack) {
+            handleBack();
+          }
+        },
+      }),
+    [showBack, canNavigateBack, onBack],
+  );
   const clampedPct =
     typeof progressPct === 'number'
       ? Math.min(100, Math.max(0, progressPct))
@@ -68,6 +96,7 @@ export function AuthScreenShell({
 
   return (
     <KeyboardAvoidingView
+      {...swipeResponder.panHandlers}
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
@@ -83,9 +112,9 @@ export function AuthScreenShell({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topBar}>
-          {showBack && router.canGoBack() ? (
+          {showBack && canNavigateBack ? (
             <Pressable
-              onPress={() => router.back()}
+              onPress={handleBack}
               style={styles.backBtn}
               accessibilityLabel="Go back"
               hitSlop={10}

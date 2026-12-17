@@ -29,7 +29,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0284C7",
-          "image": "./assets/images/pip-celebrate.png",
+          "image": "./assets/images/pip-wave.png",
           "imageWidth": 200
         }
       ],

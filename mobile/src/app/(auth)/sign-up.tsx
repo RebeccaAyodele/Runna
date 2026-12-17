@@ -79,6 +79,7 @@ export default function SignUpScreen() {
       }
       progressPct={step === 1 ? 50 : 75}
       showBack
+      onBack={step === 2 ? () => setStep(1) : undefined}
       footer={
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>Already have an account?</Text>
@@ -95,10 +96,12 @@ export default function SignUpScreen() {
       {step === 1 ? (
         <>
           <Controller
+            key="fullName"
             control={control}
             name="fullName"
             render={({ field: { onChange, onBlur, value } }) => (
               <TextField
+                key="fullName-input"
                 label="Full name"
                 placeholder="Adaeze Okafor"
                 autoCapitalize="words"
@@ -112,10 +115,12 @@ export default function SignUpScreen() {
           />
 
           <Controller
+            key="matricNumber"
             control={control}
             name="matricNumber"
             render={({ field: { onChange, onBlur, value } }) => (
               <TextField
+                key="matricNumber-input"
                 label="Matric number"
                 placeholder="CSC/2021/042"
                 autoCapitalize="characters"
@@ -132,10 +137,12 @@ export default function SignUpScreen() {
       ) : (
         <>
           <Controller
+            key="schoolEmail"
             control={control}
             name="schoolEmail"
             render={({ field: { onChange, onBlur, value } }) => (
               <TextField
+                key="schoolEmail-input"
                 label="OAU student email"
                 placeholder="name@student.oauife.edu.ng"
                 autoCapitalize="none"
@@ -150,10 +157,12 @@ export default function SignUpScreen() {
           />
 
           <Controller
+            key="phone"
             control={control}
             name="phone"
             render={({ field: { onChange, onBlur, value } }) => (
               <TextField
+                key="phone-input"
                 label="Phone number (optional)"
                 placeholder="08012345678"
                 keyboardType="phone-pad"
@@ -167,10 +176,12 @@ export default function SignUpScreen() {
           />
 
           <Controller
+            key="password"
             control={control}
             name="password"
             render={({ field: { onChange, onBlur, value } }) => (
               <TextField
+                key="password-input"
                 label="Password"
                 placeholder="At least 8 characters"
                 isPassword
@@ -189,12 +200,6 @@ export default function SignUpScreen() {
               title="Create account"
               onPress={onSubmit}
               loading={isSubmitting}
-            />
-            <Button
-              title="Back to step 1"
-              variant="outline"
-              onPress={() => setStep(1)}
-              disabled={isSubmitting}
             />
           </View>
         </>

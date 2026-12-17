@@ -10,6 +10,7 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
+import { Image } from 'expo-image';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -57,7 +58,15 @@ function RootNavigator({ appReady }: { appReady: boolean }) {
   }, [appReady, status]);
 
   if (status === 'loading') {
-    return <View style={styles.splashHold} />;
+    return (
+      <View style={styles.splashHold}>
+        <Image
+          source={require('@/assets/images/pip-wave.png')}
+          style={styles.splashMascot}
+          contentFit="contain"
+        />
+      </View>
+    );
   }
 
   return (
@@ -99,7 +108,15 @@ export default function RootLayout() {
 
   const appReady = fontsLoaded && cacheReady;
   if (!appReady) {
-    return null;
+    return (
+      <View style={styles.splashHold}>
+        <Image
+          source={require('@/assets/images/pip-wave.png')}
+          style={styles.splashMascot}
+          contentFit="contain"
+        />
+      </View>
+    );
   }
 
   return (
@@ -122,5 +139,11 @@ const styles = StyleSheet.create({
   splashHold: {
     flex: 1,
     backgroundColor: RunnaColors.sky,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splashMascot: {
+    width: 170,
+    height: 170,
   },
 });

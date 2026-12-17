@@ -8,8 +8,8 @@ import {
   Utensils,
   Zap,
 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPip } from '@/components/AnimatedPip';
@@ -27,7 +27,6 @@ import {
 
 const PIP_WAVE = require('@/assets/images/pip-wave.png');
 const PIP_CARRY = require('@/assets/images/pip-carry.png');
-const PIP_CELEBRATE = require('@/assets/images/pip-celebrate.png');
 
 type GoalOption = 'run' | 'post' | 'both';
 
@@ -55,6 +54,23 @@ export default function WelcomeScreen() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [goal, setGoal] = useState<GoalOption>('run');
 
+  const swipeBackResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          step > 1 &&
+          gesture.dx > 18 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+        onPanResponderRelease: (_evt, gesture) => {
+          if (gesture.dx > 60 && step > 1) {
+            triggerLightImpact();
+            setStep((prev) => (prev === 3 ? 2 : 1));
+          }
+        },
+      }),
+    [step],
+  );
+
   // Step 1: Duolingo-style Cerulean Sky Mascot Hero (first impression)
   if (step === 1) {
     return (
@@ -64,9 +80,7 @@ export default function WelcomeScreen() {
             styles.skyHeaderRow,
             { paddingTop: Math.max(insets.top + 14, 26) },
           ]}
-        >
-          <Text style={styles.skyWordmark}>runna</Text>
-        </View>
+        />
 
         <View style={styles.skyStage}>
           <View style={styles.cloudLeftBack} />
@@ -74,11 +88,11 @@ export default function WelcomeScreen() {
           <View style={styles.cloudRightBack} />
           <View style={styles.cloudRight} />
           <AnimatedPip
-            source={PIP_CELEBRATE}
-            size={216}
-            variant="celebrate"
+            source={PIP_WAVE}
+            size={212}
+            variant="wave"
             style={styles.heroMascot}
-            accessibilityLabel="Pip celebrating"
+            accessibilityLabel="Pip waving"
           />
         </View>
 
@@ -116,6 +130,7 @@ export default function WelcomeScreen() {
   if (step === 2) {
     return (
       <View
+        {...swipeBackResponder.panHandlers}
         style={[
           styles.whiteRoot,
           {
@@ -198,6 +213,7 @@ export default function WelcomeScreen() {
   // Step 3: Goal Question (25% progress bar -> Sign Up 50% -> 75% -> Verify 100%)
   return (
     <View
+      {...swipeBackResponder.panHandlers}
       style={[
         styles.whiteRoot,
         {
@@ -368,13 +384,6 @@ const styles = StyleSheet.create({
   },
   skyHeaderRow: {
     paddingHorizontal: RunnaSpacing.xl,
-    alignItems: 'center',
-  },
-  skyWordmark: {
-    fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 28,
-    color: '#FFFFFF',
-    letterSpacing: -0.8,
   },
   skyStage: {
     flex: 1,
