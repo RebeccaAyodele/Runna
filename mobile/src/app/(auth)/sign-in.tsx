@@ -58,7 +58,6 @@ export default function SignInScreen() {
   return (
     <AuthScreenShell
       title="Welcome back!"
-      subtitle="Sign in with your OAU student email to post or run campus errands."
       showMascot
       footer={
         <View style={styles.footerRow}>

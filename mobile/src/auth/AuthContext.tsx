@@ -13,8 +13,11 @@ import { getCurrentUser } from '@/api/auth';
 import { ApiError, setUnauthorizedListener } from '@/api/client';
 import {
   clearStoredToken,
+  clearStoredUser,
   getStoredToken,
+  getStoredUser,
   setStoredToken,
+  setStoredUser,
 } from '@/auth/storage';
 import type { UserDto } from '@/types/api';
 import { clearQueryCache } from '@/utils/queryCache';
@@ -43,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await clearStoredToken();
+    await clearStoredUser();
     await clearQueryCache();
     setToken(null);
     setUser(null);
@@ -55,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('loading');
     setSessionError(null);
 
+    let storedToken: string | null = null;
+    let cachedUser: UserDto | null = null;
+
     try {
-      const storedToken = await getStoredToken();
+      [storedToken, cachedUser] = await Promise.all([
+        getStoredToken(),
+        getStoredUser(),
+      ]);
       if (!storedToken) {
         setToken(null);
         setUser(null);
@@ -65,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const currentUser = await getCurrentUser(storedToken);
+      await setStoredUser(currentUser);
       setToken(storedToken);
       setUser(currentUser);
       setStatus('authenticated');
@@ -74,9 +85,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (error.status === 401 || error.status === 403 || error.status === 404)
       ) {
         await clearStoredToken();
+        await clearStoredUser();
         setToken(null);
         setUser(null);
         setStatus('unauthenticated');
+        return;
+      }
+
+      // Keep user signed in with cached profile if backend is temporarily unreachable
+      if (storedToken && cachedUser) {
+        setToken(storedToken);
+        setUser(cachedUser);
+        setStatus('authenticated');
         return;
       }
 
@@ -102,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithToken = useCallback(
     async (newToken: string, newUser: UserDto) => {
-      await setStoredToken(newToken);
+      await Promise.all([setStoredToken(newToken), setStoredUser(newUser)]);
       setToken(newToken);
       setUser(newUser);
       setSessionError(null);
@@ -115,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const activeToken = token ?? (await getStoredToken());
     if (!activeToken) return;
     const currentUser = await getCurrentUser(activeToken);
+    await setStoredUser(currentUser);
     setUser(currentUser);
   }, [token]);
 

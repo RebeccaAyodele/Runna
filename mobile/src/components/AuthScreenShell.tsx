@@ -31,7 +31,7 @@ const PIP_WAVE = require('@/assets/images/pip-wave.png');
 
 interface AuthScreenShellProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
   progressPct?: number;
@@ -145,7 +145,7 @@ export function AuthScreenShell({
             />
           ) : null}
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
 
         <View style={styles.formStack}>{children}</View>

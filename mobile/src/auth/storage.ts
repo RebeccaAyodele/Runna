@@ -1,7 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import type { UserDto } from '@/types/api';
+
 const TOKEN_KEY = 'runna_auth_token';
+const USER_KEY = 'runna_auth_user';
 
 export async function getStoredToken(): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -32,4 +36,30 @@ export async function clearStoredToken(): Promise<void> {
     return;
   }
   await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+export async function getStoredUser(): Promise<UserDto | null> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as UserDto;
+  } catch {
+    return null;
+  }
+}
+
+export async function setStoredUser(user: UserDto): Promise<void> {
+  try {
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // Best-effort cache for offline launch
+  }
+}
+
+export async function clearStoredUser(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(USER_KEY);
+  } catch {
+    // Ignore cleanup errors
+  }
 }

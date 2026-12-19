@@ -1,4 +1,4 @@
-import { AlertTriangle, Compass } from 'lucide-react-native';
+import { AlertTriangle } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -26,9 +26,6 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.center}>
-      <View style={styles.iconWrap}>
-        <Compass size={26} color={RunnaColors.yellowText} />
-      </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
       {actionLabel && onAction ? (

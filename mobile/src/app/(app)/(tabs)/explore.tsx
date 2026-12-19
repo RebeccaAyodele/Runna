@@ -1,5 +1,5 @@
 import { type Href, useRouter } from 'expo-router';
-import { Search, Star, X, Zap } from 'lucide-react-native';
+import { Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,10 +12,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
-import { RouteTrack } from '@/components/RouteTrack';
 import { isTaskUrgent, TaskCard } from '@/components/TaskCard';
 import { EmptyState, ErrorState } from '@/components/ui/ScreenStates';
 import { FeedSkeletonList } from '@/components/ui/Skeleton';
@@ -26,17 +31,14 @@ import {
   RunnaShadows,
   RunnaSpacing,
 } from '@/constants/theme';
-import { usePublicProfile } from '@/hooks/useProfile';
 import { useInfiniteTasks } from '@/hooks/useTasks';
 import type { TaskDto } from '@/types/api';
 import { triggerSelectionHaptic } from '@/utils/haptics';
-import { STATUS_META } from '@/utils/task-status';
 
-type FeedFilter = 'all' | 'top_pay' | 'urgent' | 'quick';
+type FeedFilter = 'all' | 'urgent' | 'quick';
 
-const FILTERS: { key: FeedFilter; label: string; isStar?: boolean }[] = [
+const FILTERS: { key: FeedFilter; label: string }[] = [
   { key: 'all', label: 'All open' },
-  { key: 'top_pay', label: 'Top Pay', isStar: true },
   { key: 'urgent', label: 'Urgent' },
   { key: 'quick', label: 'Quick' },
 ];
@@ -64,7 +66,29 @@ export default function ExploreScreen() {
   }, [searchInput]);
 
   const tasksQuery = useInfiniteTasks(debouncedSearch);
-  const profileQuery = usePublicProfile(user?.id);
+
+  const greetingOpacity = useSharedValue(1);
+  const greetingHeight = useSharedValue(34);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      greetingOpacity.value = withTiming(0, {
+        duration: 380,
+        easing: Easing.out(Easing.cubic),
+      });
+      greetingHeight.value = withTiming(0, {
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+      });
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [greetingHeight, greetingOpacity]);
+
+  const greetingAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: greetingOpacity.value,
+    height: greetingHeight.value,
+    overflow: 'hidden',
+  }));
 
   const rawTasks = useMemo<TaskDto[]>(
     () => tasksQuery.data?.pages.flatMap((page) => page.tasks) ?? [],
@@ -73,115 +97,32 @@ export default function ExploreScreen() {
 
   const tasks = useMemo<TaskDto[]>(() => {
     if (activeFilter === 'all') return rawTasks;
-    if (activeFilter === 'top_pay') {
-      return rawTasks.filter((t) => t.totalPrice >= 1500);
-    }
     if (activeFilter === 'urgent') {
       return rawTasks.filter((t) => isTaskUrgent(t.deadlineAt));
     }
     return rawTasks.filter((t) => t.totalPrice < 1000);
   }, [rawTasks, activeFilter]);
 
-  const activeRun = useMemo(() => {
-    const profile = profileQuery.data;
-    if (!profile) return null;
-
-    const activeAsRunner = profile.completed.find(
-      (t) => t.status === 'claimed' || t.status === 'in_progress'
-    );
-    if (activeAsRunner) return activeAsRunner;
-
-    return (
-      profile.posted.find(
-        (t) =>
-          t.status === 'claimed' ||
-          t.status === 'in_progress' ||
-          t.status === 'completed'
-      ) ?? null
-    );
-  }, [profileQuery.data]);
-
   const firstName = user?.fullName?.trim().split(/\s+/)[0] ?? 'Runner';
-
-  const activeRunCtaLabel = useMemo(() => {
-    if (!activeRun) return 'View run →';
-    const isDoer = Boolean(user?.id && activeRun.doer?.id === user.id);
-    if (isDoer && activeRun.status === 'in_progress') return 'Upload proof →';
-    if (isDoer && activeRun.status === 'claimed') return 'Start run →';
-    if (!isDoer && activeRun.status === 'completed') return 'Confirm →';
-    return 'View run →';
-  }, [activeRun, user?.id]);
 
   const handleRefresh = () => {
     void tasksQuery.refetch();
-    void profileQuery.refetch();
   };
 
   const renderTopSection = () => (
     <View>
-      {/* Curved Cerulean Sky Hero Header */}
+      {/* Curved Cerulean Sky Header */}
       <View
         style={[
           styles.heroHeader,
           { paddingTop: Math.max(insets.top + 10, 22) },
         ]}
       >
-        <View style={styles.greetingRow}>
+        <Animated.View style={[styles.greetingRow, greetingAnimatedStyle]}>
           <Text style={styles.greetingText} numberOfLines={1}>
             {getGreeting()}, {firstName}
           </Text>
-        </View>
-
-        {activeRun ? (
-          <Pressable
-            onPress={() => router.push(`/(app)/tasks/${activeRun.id}` as Href)}
-            style={({ pressed }) => [
-              styles.activeCard,
-              pressed && { opacity: 0.9 },
-            ]}
-          >
-            <View style={styles.activeTopRow}>
-              <View style={styles.activeStatusRow}>
-                <Zap
-                  size={13}
-                  color={RunnaColors.yellowGlow}
-                  fill={RunnaColors.yellowGlow}
-                />
-                <Text style={styles.activeEyebrow}>
-                  ACTIVE RUN · {STATUS_META[activeRun.status].label.toUpperCase()}
-                </Text>
-              </View>
-              <View style={styles.coralPill}>
-                <Text style={styles.coralPillText}>{activeRunCtaLabel}</Text>
-              </View>
-            </View>
-            <Text style={styles.activeRouteText} numberOfLines={1}>
-              {activeRun.locationName || activeRun.title}
-            </Text>
-            <RouteTrack variant="onHero" />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => router.push('/(app)/tasks/new')}
-            style={({ pressed }) => [
-              styles.activeCard,
-              styles.idleCard,
-              pressed && { opacity: 0.9 },
-            ]}
-          >
-            <View style={styles.idleTextCol}>
-              <Text style={styles.activeRouteText}>
-                Need something run on campus?
-              </Text>
-              <Text style={styles.idleSubText}>
-                Post an errand for verified OAU students nearby
-              </Text>
-            </View>
-            <View style={styles.coralPill}>
-              <Text style={styles.coralPillText}>Post →</Text>
-            </View>
-          </Pressable>
-        )}
+        </Animated.View>
       </View>
 
       {/* Overlapping Search Pill */}
@@ -217,7 +158,6 @@ export default function ExploreScreen() {
       >
         {FILTERS.map((f) => {
           const selected = activeFilter === f.key;
-          const isYellowActive = selected && f.isStar;
           return (
             <Pressable
               key={f.key}
@@ -227,22 +167,13 @@ export default function ExploreScreen() {
               }}
               style={[
                 styles.filterChip,
-                selected && !isYellowActive && styles.filterChipActive,
-                isYellowActive && styles.filterChipYellow,
+                selected && styles.filterChipActive,
               ]}
             >
-              {f.isStar ? (
-                <Star
-                  size={13}
-                  color="#D97706"
-                  fill="#FFC107"
-                />
-              ) : null}
               <Text
                 style={[
                   styles.filterChipText,
-                  selected && !isYellowActive && styles.filterChipTextActive,
-                  isYellowActive && styles.filterChipTextYellow,
+                  selected && styles.filterChipTextActive,
                 ]}
               >
                 {f.label}
@@ -355,10 +286,9 @@ const styles = StyleSheet.create({
   heroHeader: {
     backgroundColor: RunnaColors.sky,
     paddingHorizontal: RunnaSpacing.lg,
-    paddingBottom: 28,
+    paddingBottom: 32,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    gap: 10,
   },
   greetingRow: {
     flexDirection: 'row',
@@ -370,62 +300,6 @@ const styles = StyleSheet.create({
     fontSize: 21,
     color: '#FFFFFF',
     letterSpacing: -0.3,
-  },
-  activeCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    gap: 5,
-  },
-  idleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  idleTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  idleSubText: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.82)',
-  },
-  activeTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  activeStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  activeEyebrow: {
-    fontFamily: RunnaFonts.bodyBold,
-    fontSize: 11.5,
-    color: RunnaColors.yellowGlow,
-    letterSpacing: 0.3,
-  },
-  coralPill: {
-    backgroundColor: RunnaColors.coral,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: RunnaRadii.full,
-  },
-  coralPillText: {
-    fontFamily: RunnaFonts.bodyBold,
-    fontSize: 12,
-    color: '#FFFFFF',
-  },
-  activeRouteText: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 14.5,
-    color: '#FFFFFF',
   },
   searchOuter: {
     paddingHorizontal: RunnaSpacing.lg,
@@ -468,10 +342,6 @@ const styles = StyleSheet.create({
     backgroundColor: RunnaColors.sky,
     borderColor: RunnaColors.sky,
   },
-  filterChipYellow: {
-    backgroundColor: RunnaColors.yellowSoft,
-    borderColor: RunnaColors.yellow,
-  },
   filterChipText: {
     fontFamily: RunnaFonts.bodySemiBold,
     fontSize: 12.5,
@@ -479,9 +349,6 @@ const styles = StyleSheet.create({
   },
   filterChipTextActive: {
     color: '#FFFFFF',
-  },
-  filterChipTextYellow: {
-    color: RunnaColors.yellowText,
   },
   listContent: {
     paddingBottom: 112,
