@@ -55,7 +55,6 @@ export function Button({
     variant === 'danger' && styles.danger,
     variant === 'ghost' && styles.ghost,
     isDisabled && styles.disabled,
-    style,
   ];
 
   const isLightSurface = variant === 'outline' || variant === 'ghost';
@@ -68,7 +67,7 @@ export function Button({
   };
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={[animatedStyle, style]}>
       <Pressable
         onPress={handlePress}
         onPressIn={() => {

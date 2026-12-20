@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-export type PipAnimationVariant = 'float' | 'wave' | 'celebrate' | 'hop';
+export type PipAnimationVariant = 'float' | 'wave' | 'celebrate' | 'hop' | 'carry';
 
 interface AnimatedPipProps {
   source?: ImageProps['source'];
@@ -33,6 +33,7 @@ export function AnimatedPip({
   accessibilityLabel = 'Pip mascot',
 }: AnimatedPipProps) {
   const reducedMotion = useReducedMotion();
+  const bodyX = useSharedValue(0);
   const bodyY = useSharedValue(0);
   const bodyTilt = useSharedValue(0);
   const armWave = useSharedValue(0);
@@ -42,9 +43,21 @@ export function AnimatedPip({
     if (reducedMotion) return;
 
     const bounceHeight =
-      variant === 'hop' ? -13 : variant === 'celebrate' ? -8 : -5;
+      variant === 'hop'
+        ? -13
+        : variant === 'carry'
+          ? -7
+          : variant === 'celebrate'
+            ? -8
+            : -5;
     const bounceDur =
-      variant === 'hop' ? 380 : variant === 'celebrate' ? 600 : 950;
+      variant === 'hop'
+        ? 380
+        : variant === 'carry'
+          ? 360
+          : variant === 'celebrate'
+            ? 600
+            : 950;
 
     bodyY.value = withRepeat(
       withSequence(
@@ -61,11 +74,23 @@ export function AnimatedPip({
       false,
     );
 
-    if (variant === 'hop') {
+    if (variant === 'hop' || variant === 'carry') {
+      const tiltDeg = variant === 'hop' ? 5 : 3;
       bodyTilt.value = withRepeat(
         withSequence(
-          withTiming(-5, { duration: 380, easing: Easing.inOut(Easing.ease) }),
-          withTiming(5, { duration: 380, easing: Easing.inOut(Easing.ease) }),
+          withTiming(-tiltDeg, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
+          withTiming(tiltDeg, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
+    }
+
+    if (variant === 'carry') {
+      bodyX.value = withRepeat(
+        withSequence(
+          withTiming(8, { duration: 900, easing: Easing.inOut(Easing.ease) }),
+          withTiming(-8, { duration: 900, easing: Easing.inOut(Easing.ease) }),
         ),
         -1,
         false,
@@ -99,10 +124,11 @@ export function AnimatedPip({
         false,
       );
     }
-  }, [armWave, bodyTilt, bodyY, reducedMotion, shadowScale, variant]);
+  }, [armWave, bodyTilt, bodyX, bodyY, reducedMotion, shadowScale, variant]);
 
   const bodyAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
+      { translateX: bodyX.value },
       { translateY: bodyY.value },
       { rotate: `${bodyTilt.value}deg` },
     ],
@@ -439,6 +465,72 @@ export function AnimatedPip({
             backgroundColor: '#E14E2E',
           }}
         />
+
+        {variant === 'carry' ? (
+          <>
+            {/* Messenger bag strap + pouch */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 48 * s,
+                left: 34 * s,
+                width: 66 * s,
+                height: 5 * s,
+                borderRadius: 3 * s,
+                backgroundColor: '#1E293B',
+                transform: [{ rotate: '28deg' }],
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                top: 72 * s,
+                right: 12 * s,
+                width: 24 * s,
+                height: 24 * s,
+                borderRadius: 7 * s,
+                backgroundColor: '#0369A1',
+                borderWidth: 2 * s,
+                borderColor: '#1E293B',
+              }}
+            >
+              <View
+                style={{
+                  height: 8 * s,
+                  backgroundColor: '#38BDF8',
+                  borderTopLeftRadius: 4 * s,
+                  borderTopRightRadius: 4 * s,
+                }}
+              />
+            </View>
+
+            {/* Stacked book held on the left */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 56 * s,
+                left: 4 * s,
+                width: 24 * s,
+                height: 28 * s,
+                borderRadius: 5 * s,
+                backgroundColor: '#FF6B4A',
+                borderWidth: 2 * s,
+                borderColor: '#1E293B',
+                transform: [{ rotate: '-10deg' }],
+                justifyContent: 'center',
+                paddingHorizontal: 3 * s,
+              }}
+            >
+              <View
+                style={{
+                  height: 4 * s,
+                  borderRadius: 2 * s,
+                  backgroundColor: '#FFFFFF',
+                }}
+              />
+            </View>
+          </>
+        ) : null}
       </Animated.View>
     </View>
   );

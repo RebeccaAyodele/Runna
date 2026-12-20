@@ -7,6 +7,7 @@ import {
   Clock,
   Flag,
   MoreVertical,
+  Share2,
   ShieldCheck,
   Star,
   XCircle,
@@ -16,6 +17,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -30,7 +32,7 @@ import { StatusTimeline } from '@/components/StatusTimeline';
 import { BottomSheetModal } from '@/components/ui/BottomSheetModal';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { ErrorState, LoadingState } from '@/components/ui/ScreenStates';
+import { ErrorState } from '@/components/ui/ScreenStates';
 import {
   RunnaColors,
   RunnaFonts,
@@ -124,8 +126,8 @@ export default function TaskDetailScreen() {
 
   if (taskQuery.isLoading) {
     return (
-      <View style={[styles.loadingRoot, { paddingTop: insets.top }]}>
-        <LoadingState label="Loading errand details…" />
+      <View style={[styles.loadingRoot, styles.loadingCenter, { paddingTop: insets.top }]}>
+        <AnimatedPip size={128} variant="carry" accessibilityLabel="Pip walking with book and bag" />
       </View>
     );
   }
@@ -160,6 +162,16 @@ export default function TaskDetailScreen() {
       task.status === 'completed');
   const hasOverflowActions = canCancel || canDispute;
 
+  const handleShareLink = async () => {
+    try {
+      await Share.share({
+        message: `Check out this OAU errand on Runna: ${task.title} (${formatNaira(task.totalPrice)}) — runna://tasks/${task.id}`,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
   return (
     <View style={styles.root}>
       <ScrollView
@@ -190,19 +202,26 @@ export default function TaskDetailScreen() {
             >
               <ArrowLeft size={20} color="#FFFFFF" />
             </Pressable>
-            <Text style={styles.navTitle}>Task Details</Text>
-            {hasOverflowActions ? (
+            <View style={styles.navRightRow}>
               <Pressable
-                onPress={() => setMenuSheetOpen(true)}
+                onPress={() => void handleShareLink()}
                 style={styles.heroIconBtn}
-                accessibilityLabel="More options"
+                accessibilityLabel="Share errand link"
                 hitSlop={8}
               >
-                <MoreVertical size={20} color="#FFFFFF" />
+                <Share2 size={18} color="#FFFFFF" />
               </Pressable>
-            ) : (
-              <View style={styles.heroIconSpacer} />
-            )}
+              {hasOverflowActions ? (
+                <Pressable
+                  onPress={() => setMenuSheetOpen(true)}
+                  style={styles.heroIconBtn}
+                  accessibilityLabel="More options"
+                  hitSlop={8}
+                >
+                  <MoreVertical size={20} color="#FFFFFF" />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           <View style={styles.priceDeadlineRow}>
@@ -822,19 +841,24 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: RunnaColors.muted,
   },
+  loadingCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   tierBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: RunnaColors.yellowSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RunnaRadii.full,
   },
   tierBadgeText: {
     fontFamily: RunnaFonts.bodyBold,
-    fontSize: 11.5,
-    color: RunnaColors.yellowText,
+    fontSize: 12,
+    color: RunnaColors.slate,
   },
   stickyDock: {
     backgroundColor: RunnaColors.surface,
