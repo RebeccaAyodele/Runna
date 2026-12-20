@@ -16,7 +16,7 @@ export function OfflineBanner() {
       style={[styles.banner, { paddingTop: Math.max(insets.top, RunnaSpacing.sm) }]}
       accessibilityRole="alert"
     >
-      <WifiOff size={15} color={RunnaColors.yellow} />
+      <WifiOff size={15} color={RunnaColors.slate} />
       <Text style={styles.text}>
         Offline — showing cached campus errands. Actions are paused.
       </Text>
@@ -30,12 +30,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: RunnaSpacing.sm,
-    backgroundColor: RunnaColors.ink,
+    backgroundColor: RunnaColors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: RunnaColors.outline,
     paddingHorizontal: RunnaSpacing.lg,
     paddingBottom: RunnaSpacing.sm,
   },
   text: {
-    color: '#FFFFFF',
+    color: RunnaColors.ink,
     fontFamily: RunnaFonts.bodyMedium,
     fontSize: 12.5,
   },

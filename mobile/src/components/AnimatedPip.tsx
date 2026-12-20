@@ -23,8 +23,9 @@ interface AnimatedPipProps {
 }
 
 /**
- * Flat-vector Pip mascot built with native Views + Reanimated so it stays
- * razor-sharp at any DPI and can wave its arm independently.
+ * Flat-vector Pip mascot built with native Views + Reanimated.
+ * Proportions match the signature flat-vector Pip reference, with a
+ * Duolingo-style alternating-step walk for `variant="carry"`.
  */
 export function AnimatedPip({
   size = 112,
@@ -33,31 +34,60 @@ export function AnimatedPip({
   accessibilityLabel = 'Pip mascot',
 }: AnimatedPipProps) {
   const reducedMotion = useReducedMotion();
-  const bodyX = useSharedValue(0);
   const bodyY = useSharedValue(0);
   const bodyTilt = useSharedValue(0);
   const armWave = useSharedValue(0);
+  const leftStepY = useSharedValue(0);
+  const rightStepY = useSharedValue(0);
   const shadowScale = useSharedValue(1);
 
   useEffect(() => {
     if (reducedMotion) return;
 
+    if (variant === 'carry') {
+      // Smooth Duolingo-style walking in place: alternating left & right feet
+      const stepDur = 240;
+      leftStepY.value = withRepeat(
+        withSequence(
+          withTiming(-5, { duration: stepDur, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: stepDur, easing: Easing.in(Easing.quad) }),
+          withTiming(0, { duration: stepDur * 2 }),
+        ),
+        -1,
+        false,
+      );
+      rightStepY.value = withRepeat(
+        withSequence(
+          withTiming(0, { duration: stepDur * 2 }),
+          withTiming(-5, { duration: stepDur, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: stepDur, easing: Easing.in(Easing.quad) }),
+        ),
+        -1,
+        false,
+      );
+      bodyY.value = withRepeat(
+        withSequence(
+          withTiming(-2.5, { duration: stepDur, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0, { duration: stepDur, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
+      bodyTilt.value = withRepeat(
+        withSequence(
+          withTiming(-2, { duration: stepDur * 2, easing: Easing.inOut(Easing.ease) }),
+          withTiming(2, { duration: stepDur * 2, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
+      return;
+    }
+
     const bounceHeight =
-      variant === 'hop'
-        ? -13
-        : variant === 'carry'
-          ? -7
-          : variant === 'celebrate'
-            ? -8
-            : -5;
+      variant === 'hop' ? -11 : variant === 'celebrate' ? -7 : -4;
     const bounceDur =
-      variant === 'hop'
-        ? 380
-        : variant === 'carry'
-          ? 360
-          : variant === 'celebrate'
-            ? 600
-            : 950;
+      variant === 'hop' ? 380 : variant === 'celebrate' ? 600 : 950;
 
     bodyY.value = withRepeat(
       withSequence(
@@ -74,23 +104,11 @@ export function AnimatedPip({
       false,
     );
 
-    if (variant === 'hop' || variant === 'carry') {
-      const tiltDeg = variant === 'hop' ? 5 : 3;
+    if (variant === 'hop') {
       bodyTilt.value = withRepeat(
         withSequence(
-          withTiming(-tiltDeg, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
-          withTiming(tiltDeg, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
-        ),
-        -1,
-        false,
-      );
-    }
-
-    if (variant === 'carry') {
-      bodyX.value = withRepeat(
-        withSequence(
-          withTiming(8, { duration: 900, easing: Easing.inOut(Easing.ease) }),
-          withTiming(-8, { duration: 900, easing: Easing.inOut(Easing.ease) }),
+          withTiming(-4, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
+          withTiming(4, { duration: bounceDur, easing: Easing.inOut(Easing.ease) }),
         ),
         -1,
         false,
@@ -99,7 +117,7 @@ export function AnimatedPip({
 
     shadowScale.value = withRepeat(
       withSequence(
-        withTiming(variant === 'hop' ? 0.72 : 0.88, {
+        withTiming(variant === 'hop' ? 0.76 : 0.9, {
           duration: bounceDur,
           easing: Easing.inOut(Easing.ease),
         }),
@@ -124,11 +142,10 @@ export function AnimatedPip({
         false,
       );
     }
-  }, [armWave, bodyTilt, bodyX, bodyY, reducedMotion, shadowScale, variant]);
+  }, [armWave, bodyTilt, bodyY, leftStepY, reducedMotion, rightStepY, shadowScale, variant]);
 
   const bodyAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: bodyX.value },
       { translateY: bodyY.value },
       { rotate: `${bodyTilt.value}deg` },
     ],
@@ -142,6 +159,14 @@ export function AnimatedPip({
     ],
   }));
 
+  const leftFootStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: leftStepY.value }],
+  }));
+
+  const rightFootStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: rightStepY.value }],
+  }));
+
   const shadowAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: shadowScale.value }],
   }));
@@ -150,7 +175,10 @@ export function AnimatedPip({
 
   return (
     <View
-      style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, style]}
+      style={[
+        { width: size, height: size, alignItems: 'center', justifyContent: 'center' },
+        style,
+      ]}
       accessibilityLabel={accessibilityLabel}
     >
       {/* Ground shadow */}
@@ -158,17 +186,17 @@ export function AnimatedPip({
         style={[
           {
             position: 'absolute',
-            bottom: 4 * s,
-            width: 82 * s,
-            height: 12 * s,
+            bottom: 5 * s,
+            width: 78 * s,
+            height: 11 * s,
             borderRadius: 999,
-            backgroundColor: 'rgba(15, 23, 42, 0.13)',
+            backgroundColor: 'rgba(15, 23, 42, 0.12)',
           },
           shadowAnimatedStyle,
         ]}
       />
 
-      {/* Animated character body */}
+      {/* Animated character */}
       <Animated.View
         style={[
           {
@@ -179,44 +207,111 @@ export function AnimatedPip({
           bodyAnimatedStyle,
         ]}
       >
-        {/* Waving left arm */}
-        <Animated.View
-          style={[
-            {
+        {/* Backpack behind torso (carry mode) */}
+        {variant === 'carry' ? (
+          <View
+            style={{
               position: 'absolute',
-              left: 11 * s,
-              top: 32 * s,
+              top: 42 * s,
+              right: 12 * s,
               width: 24 * s,
               height: 44 * s,
+              borderRadius: 12 * s,
+              backgroundColor: '#1E293B',
+              borderWidth: 2 * s,
+              borderColor: '#0F172A',
               alignItems: 'center',
-            },
-            armAnimatedStyle,
-          ]}
-        >
-          <View
-            style={{
-              position: 'absolute',
-              left: 4 * s,
-              top: 8 * s,
-              width: 14 * s,
-              height: 34 * s,
-              borderRadius: 8 * s,
-              backgroundColor: '#0369A1',
-              transform: [{ rotate: '-20deg' }],
+              justifyContent: 'flex-end',
+              paddingBottom: 6 * s,
             }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              width: 15 * s,
-              height: 15 * s,
-              borderRadius: 999,
-              backgroundColor: '#38BDF8',
-            }}
-          />
-        </Animated.View>
+          >
+            <View
+              style={{
+                width: 14 * s,
+                height: 14 * s,
+                borderRadius: 5 * s,
+                backgroundColor: '#38BDF8',
+              }}
+            />
+          </View>
+        ) : null}
+
+        {/* Left arm: waving OR hugging stacked books */}
+        {variant === 'carry' ? (
+          <>
+            {/* Stacked books held neatly under left arm (matching orbital Pip) */}
+            <View
+              style={{
+                position: 'absolute',
+                left: 8 * s,
+                top: 56 * s,
+                width: 25 * s,
+                height: 29 * s,
+                borderRadius: 5 * s,
+                backgroundColor: '#FF6B4A',
+                borderWidth: 2 * s,
+                borderColor: '#0369A1',
+                transform: [{ rotate: '-10deg' }],
+                justifyContent: 'space-evenly',
+                paddingHorizontal: 3 * s,
+              }}
+            >
+              <View style={{ height: 3.5 * s, borderRadius: 2 * s, backgroundColor: '#FFFFFF' }} />
+              <View style={{ height: 3.5 * s, borderRadius: 2 * s, backgroundColor: '#38BDF8' }} />
+            </View>
+            {/* Left arm hugging the books */}
+            <View
+              style={{
+                position: 'absolute',
+                left: 16 * s,
+                top: 66 * s,
+                width: 20 * s,
+                height: 11 * s,
+                borderRadius: 6 * s,
+                backgroundColor: '#0369A1',
+                transform: [{ rotate: '12deg' }],
+              }}
+            />
+          </>
+        ) : (
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                left: 10 * s,
+                top: 34 * s,
+                width: 24 * s,
+                height: 44 * s,
+                alignItems: 'center',
+              },
+              armAnimatedStyle,
+            ]}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                left: 4 * s,
+                top: 8 * s,
+                width: 14 * s,
+                height: 33 * s,
+                borderRadius: 8 * s,
+                backgroundColor: '#0369A1',
+                transform: [{ rotate: '-20deg' }],
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 15 * s,
+                height: 15 * s,
+                borderRadius: 999,
+                backgroundColor: '#38BDF8',
+              }}
+            />
+          </Animated.View>
+        )}
 
         {/* Right arm on hip */}
         <View
@@ -225,90 +320,110 @@ export function AnimatedPip({
             right: 12 * s,
             top: 62 * s,
             width: 20 * s,
-            height: 26 * s,
+            height: 25 * s,
             borderRadius: 12 * s,
-            borderWidth: 9 * s,
+            borderWidth: 8.5 * s,
             borderLeftWidth: 0,
             borderColor: '#0369A1',
           }}
         />
 
-        {/* Legs */}
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 18 * s,
-            left: 47 * s,
-            width: 11 * s,
-            height: 18 * s,
-            borderRadius: 5 * s,
-            backgroundColor: '#0369A1',
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 18 * s,
-            right: 47 * s,
-            width: 11 * s,
-            height: 18 * s,
-            borderRadius: 5 * s,
-            backgroundColor: '#0369A1',
-          }}
-        />
-
-        {/* Coral sneakers with white soles */}
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 9 * s,
-            left: 41 * s,
-            width: 23 * s,
-            height: 12 * s,
-            borderRadius: 6 * s,
-            backgroundColor: '#FF6B4A',
-            overflow: 'hidden',
-            justifyContent: 'flex-end',
-          }}
+        {/* Left leg + sneaker */}
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              bottom: 9 * s,
+              left: 40 * s,
+              width: 24 * s,
+              height: 24 * s,
+              alignItems: 'center',
+            },
+            leftFootStyle,
+          ]}
         >
-          <View style={{ height: 2.5 * s, backgroundColor: '#FFFFFF' }} />
-        </View>
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 9 * s,
-            right: 41 * s,
-            width: 23 * s,
-            height: 12 * s,
-            borderRadius: 6 * s,
-            backgroundColor: '#FF6B4A',
-            overflow: 'hidden',
-            justifyContent: 'flex-end',
-          }}
-        >
-          <View style={{ height: 2.5 * s, backgroundColor: '#FFFFFF' }} />
-        </View>
+          <View
+            style={{
+              width: 11 * s,
+              height: 14 * s,
+              borderRadius: 4 * s,
+              backgroundColor: '#0369A1',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              width: 23 * s,
+              height: 12 * s,
+              borderRadius: 6 * s,
+              backgroundColor: '#FF6B4A',
+              overflow: 'hidden',
+              justifyContent: 'flex-end',
+            }}
+          >
+            <View style={{ height: 2.5 * s, backgroundColor: '#FFFFFF' }} />
+          </View>
+        </Animated.View>
 
-        {/* Rounded-square parcel torso */}
+        {/* Right leg + sneaker */}
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              bottom: 9 * s,
+              right: 40 * s,
+              width: 24 * s,
+              height: 24 * s,
+              alignItems: 'center',
+            },
+            rightFootStyle,
+          ]}
+        >
+          <View
+            style={{
+              width: 11 * s,
+              height: 14 * s,
+              borderRadius: 4 * s,
+              backgroundColor: '#0369A1',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              width: 23 * s,
+              height: 12 * s,
+              borderRadius: 6 * s,
+              backgroundColor: '#FF6B4A',
+              overflow: 'hidden',
+              justifyContent: 'flex-end',
+            }}
+          >
+            <View style={{ height: 2.5 * s, backgroundColor: '#FFFFFF' }} />
+          </View>
+        </Animated.View>
+
+        {/* Squircle body matching the flat-vector Pip reference */}
         <View
           style={{
             position: 'absolute',
-            top: 26 * s,
-            width: 78 * s,
-            height: 80 * s,
-            borderRadius: 24 * s,
+            top: 28 * s,
+            width: 84 * s,
+            height: 75 * s,
+            borderRadius: 28 * s,
             backgroundColor: '#0284C7',
-            borderWidth: 2.5 * s,
+            borderWidth: 5 * s,
             borderColor: '#0369A1',
             alignItems: 'center',
           }}
         >
-          {/* Top aqua sheen */}
+          {/* Top aqua highlight */}
           <View
             style={{
-              marginTop: 5 * s,
+              marginTop: 3 * s,
               width: 44 * s,
-              height: 7 * s,
+              height: 5.5 * s,
               borderRadius: 999,
               backgroundColor: 'rgba(56, 189, 248, 0.55)',
             }}
@@ -317,10 +432,10 @@ export function AnimatedPip({
           {/* White face visor */}
           <View
             style={{
-              marginTop: 5 * s,
-              width: 54 * s,
+              marginTop: 4 * s,
+              width: 55 * s,
               height: 36 * s,
-              borderRadius: 15 * s,
+              borderRadius: 17 * s,
               backgroundColor: '#FFFFFF',
               alignItems: 'center',
               justifyContent: 'center',
@@ -416,15 +531,15 @@ export function AnimatedPip({
             </View>
           </View>
 
-          {/* Marigold Yellow lightning badge */}
+          {/* Marigold Yellow lightning badge overlapping visor bottom */}
           <View
             style={{
-              marginTop: 4 * s,
+              marginTop: -6 * s,
               width: 21 * s,
               height: 21 * s,
               borderRadius: 999,
               backgroundColor: '#FFC107',
-              borderWidth: 1.8 * s,
+              borderWidth: 1.6 * s,
               borderColor: '#D97706',
               alignItems: 'center',
               justifyContent: 'center',
@@ -443,9 +558,9 @@ export function AnimatedPip({
         <View
           style={{
             position: 'absolute',
-            top: 12 * s,
-            width: 70 * s,
-            height: 20 * s,
+            top: 15 * s,
+            width: 68 * s,
+            height: 18 * s,
             borderTopLeftRadius: 36 * s,
             borderTopRightRadius: 36 * s,
             borderBottomLeftRadius: 6 * s,
@@ -457,80 +572,14 @@ export function AnimatedPip({
         <View
           style={{
             position: 'absolute',
-            top: 23 * s,
+            top: 24 * s,
             right: 17 * s,
-            width: 30 * s,
-            height: 8.5 * s,
+            width: 29 * s,
+            height: 8 * s,
             borderRadius: 999,
             backgroundColor: '#E14E2E',
           }}
         />
-
-        {variant === 'carry' ? (
-          <>
-            {/* Messenger bag strap + pouch */}
-            <View
-              style={{
-                position: 'absolute',
-                top: 48 * s,
-                left: 34 * s,
-                width: 66 * s,
-                height: 5 * s,
-                borderRadius: 3 * s,
-                backgroundColor: '#1E293B',
-                transform: [{ rotate: '28deg' }],
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                top: 72 * s,
-                right: 12 * s,
-                width: 24 * s,
-                height: 24 * s,
-                borderRadius: 7 * s,
-                backgroundColor: '#0369A1',
-                borderWidth: 2 * s,
-                borderColor: '#1E293B',
-              }}
-            >
-              <View
-                style={{
-                  height: 8 * s,
-                  backgroundColor: '#38BDF8',
-                  borderTopLeftRadius: 4 * s,
-                  borderTopRightRadius: 4 * s,
-                }}
-              />
-            </View>
-
-            {/* Stacked book held on the left */}
-            <View
-              style={{
-                position: 'absolute',
-                top: 56 * s,
-                left: 4 * s,
-                width: 24 * s,
-                height: 28 * s,
-                borderRadius: 5 * s,
-                backgroundColor: '#FF6B4A',
-                borderWidth: 2 * s,
-                borderColor: '#1E293B',
-                transform: [{ rotate: '-10deg' }],
-                justifyContent: 'center',
-                paddingHorizontal: 3 * s,
-              }}
-            >
-              <View
-                style={{
-                  height: 4 * s,
-                  borderRadius: 2 * s,
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-            </View>
-          </>
-        ) : null}
       </Animated.View>
     </View>
   );
