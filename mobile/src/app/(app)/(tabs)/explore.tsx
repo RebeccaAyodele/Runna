@@ -35,12 +35,11 @@ import { useInfiniteTasks } from '@/hooks/useTasks';
 import type { TaskDto } from '@/types/api';
 import { triggerSelectionHaptic } from '@/utils/haptics';
 
-type FeedFilter = 'all' | 'urgent' | 'quick';
+type FeedFilter = 'all' | 'urgent';
 
 const FILTERS: { key: FeedFilter; label: string }[] = [
   { key: 'all', label: 'All open' },
   { key: 'urgent', label: 'Urgent' },
-  { key: 'quick', label: 'Quick' },
 ];
 
 function getGreeting(): string {
@@ -97,10 +96,7 @@ export default function ExploreScreen() {
 
   const tasks = useMemo<TaskDto[]>(() => {
     if (activeFilter === 'all') return rawTasks;
-    if (activeFilter === 'urgent') {
-      return rawTasks.filter((t) => isTaskUrgent(t.deadlineAt));
-    }
-    return rawTasks.filter((t) => t.totalPrice < 1000);
+    return rawTasks.filter((t) => isTaskUrgent(t.deadlineAt));
   }, [rawTasks, activeFilter]);
 
   const firstName = user?.fullName?.trim().split(/\s+/)[0] ?? 'Runner';
@@ -238,7 +234,7 @@ export default function ExploreScreen() {
                 subtitle={
                   debouncedSearch || activeFilter !== 'all'
                     ? 'Try clearing your filter or search keyword.'
-                    : 'Be the first to post an errand for OAU students nearby.'
+                    : ''
                 }
                 actionLabel={
                   debouncedSearch || activeFilter !== 'all'

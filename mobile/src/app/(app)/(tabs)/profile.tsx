@@ -78,7 +78,7 @@ export default function ProfileScreen() {
           <View style={styles.headerTopRow}>
             <Text style={styles.headerEyebrow}>Profile</Text>
             <View style={styles.tierPill}>
-              <Star size={12} color={RunnaColors.ink} fill={RunnaColors.ink} />
+              <Star size={12} color="#FFFFFF" fill="#FFFFFF" />
               <Text style={styles.tierPillText}>
                 {TIER_LABELS[user.trustTier]}
               </Text>
@@ -199,7 +199,6 @@ export default function ProfileScreen() {
             style={styles.signOutRow}
           >
             <Text style={styles.signOutText}>Sign out</Text>
-            <Text style={styles.signOutHint}>Clears local cache</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -211,8 +210,7 @@ export default function ProfileScreen() {
       >
         <Text style={styles.sheetTitle}>Sign out of Runna?</Text>
         <Text style={styles.sheetBody}>
-          Your saved session and offline campus cache on this phone will be
-          cleared.
+          You’ll need to sign back in to post or run errands on campus.
         </Text>
         <View style={styles.sheetBtns}>
           <Button
@@ -284,7 +282,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: RunnaColors.yellow,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.32)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RunnaRadii.full,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   tierPillText: {
     fontFamily: RunnaFonts.bodyBold,
     fontSize: 11.5,
-    color: RunnaColors.ink,
+    color: '#FFFFFF',
   },
   identityRow: {
     flexDirection: 'row',

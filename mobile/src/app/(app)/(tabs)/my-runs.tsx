@@ -73,11 +73,9 @@ export default function MyRunsScreen() {
       <View
         style={[
           styles.header,
-          { paddingTop: Math.max(insets.top + 10, 22) },
+          { paddingTop: Math.max(insets.top + 12, 22) },
         ]}
       >
-        <Text style={styles.headerTitle}>My Runs</Text>
-
         <View style={styles.segmentedTrack}>
           <Pressable
             onPress={() => {
@@ -168,11 +166,9 @@ export default function MyRunsScreen() {
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Needs your action</Text>
-                <View style={styles.yellowCountPill}>
-                  <Text style={styles.yellowCountText}>
-                    {attentionItems.length} active
-                  </Text>
-                </View>
+                <Text style={styles.activeCountText}>
+                  {attentionItems.length} active
+                </Text>
               </View>
 
               {attentionItems.map((task) => {
@@ -195,8 +191,9 @@ export default function MyRunsScreen() {
                   >
                     <View style={styles.attentionTopRow}>
                       <RouteTrack variant="onLight" style={styles.miniTrack} />
-                      <View style={styles.coralStatusPill}>
-                        <Text style={styles.coralStatusText}>
+                      <View style={styles.statusInlineRow}>
+                        <View style={styles.statusDot} />
+                        <Text style={styles.statusLabelText}>
                           {STATUS_META[task.status].label}
                         </Text>
                       </View>
@@ -328,16 +325,9 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: RunnaColors.sky,
     paddingHorizontal: RunnaSpacing.xl,
-    paddingBottom: 20,
+    paddingBottom: 18,
     borderBottomLeftRadius: RunnaRadii.xl,
     borderBottomRightRadius: RunnaRadii.xl,
-    gap: 14,
-  },
-  headerTitle: {
-    fontFamily: RunnaFonts.headingExtraBold,
-    fontSize: 26,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
   },
   segmentedTrack: {
     flexDirection: 'row',
@@ -384,16 +374,10 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     color: RunnaColors.ink,
   },
-  yellowCountPill: {
-    backgroundColor: RunnaColors.yellowSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: RunnaRadii.full,
-  },
-  yellowCountText: {
+  activeCountText: {
     fontFamily: RunnaFonts.bodyBold,
-    fontSize: 11.5,
-    color: RunnaColors.yellowText,
+    fontSize: 12.5,
+    color: RunnaColors.sky,
   },
   attentionCard: {
     backgroundColor: RunnaColors.surface,
@@ -413,16 +397,21 @@ const styles = StyleSheet.create({
   miniTrack: {
     width: 120,
   },
-  coralStatusPill: {
-    backgroundColor: RunnaColors.coralSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RunnaRadii.full,
+  statusInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  coralStatusText: {
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: RunnaColors.sky,
+  },
+  statusLabelText: {
     fontFamily: RunnaFonts.bodyBold,
-    fontSize: 11.5,
-    color: RunnaColors.coralText,
+    fontSize: 12,
+    color: RunnaColors.skyDark,
   },
   attentionTitleRow: {
     flexDirection: 'row',

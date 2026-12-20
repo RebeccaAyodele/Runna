@@ -81,9 +81,9 @@ export const TONE_COLORS: Record<
     dot: RunnaColors.sky,
   },
   active: {
-    text: RunnaColors.coralText,
-    bg: RunnaColors.coralSoft,
-    dot: RunnaColors.coral,
+    text: RunnaColors.skyDark,
+    bg: RunnaColors.skyPill,
+    dot: RunnaColors.sky,
   },
   done: {
     text: RunnaColors.successText,

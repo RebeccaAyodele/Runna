@@ -27,7 +27,7 @@ export function EmptyState({
   return (
     <View style={styles.center}>
       <Text style={styles.title}>{title}</Text>
-      <Text style={styles.subtitle}>{subtitle}</Text>
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {actionLabel && onAction ? (
         <Button title={actionLabel} onPress={onAction} style={styles.action} />
       ) : null}
