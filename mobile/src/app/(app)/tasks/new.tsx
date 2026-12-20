@@ -36,15 +36,7 @@ import {
   parsePriceInput,
 } from '@/utils/validation';
 
-type DeadlineOption = '2h' | '6h' | 'tonight' | 'tomorrow' | 'none';
-
-const DEADLINE_OPTIONS: { key: DeadlineOption; label: string }[] = [
-  { key: '2h', label: 'In 2 hours' },
-  { key: '6h', label: 'In 6 hours' },
-  { key: 'tonight', label: 'Tonight 8pm' },
-  { key: 'tomorrow', label: 'Tomorrow' },
-  { key: 'none', label: 'No deadline' },
-];
+type DeadlineDay = 'today' | 'tomorrow';
 
 const QUICK_FEES = [
   { value: '500', label: '₦500' },
@@ -55,27 +47,51 @@ const QUICK_FEES = [
 
 const PROOF_PRESETS = ['Receipt photo', 'Stamped slip', 'Drop-off photo'];
 
-function resolveDeadlineIso(option: DeadlineOption): string | undefined {
-  if (option === 'none') return undefined;
-  const now = new Date();
-  if (option === '2h') {
-    return new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString();
+function parseManualTime(raw: string, day: DeadlineDay): { iso?: string; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { iso: undefined };
+
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(trimmed);
+  if (!match) {
+    return { error: 'Enter a time like 2:00 PM or 14:30.' };
   }
-  if (option === '6h') {
-    return new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString();
+
+  let hours = Number(match[1]);
+  const minutes = match[2] ? Number(match[2]) : 0;
+  const meridiem = match[3]?.toLowerCase();
+
+  if (minutes < 0 || minutes > 59) {
+    return { error: 'Minutes must be between 00 and 59.' };
   }
-  if (option === 'tonight') {
-    const tonight = new Date(now);
-    tonight.setHours(20, 0, 0, 0);
-    if (tonight.getTime() <= now.getTime()) {
-      tonight.setDate(tonight.getDate() + 1);
+
+  if (meridiem) {
+    if (hours < 1 || hours > 12) {
+      return { error: 'Use 1–12 with AM or PM (e.g. 2:00 PM).' };
     }
-    return tonight.toISOString();
+    if (meridiem === 'pm' && hours !== 12) hours += 12;
+    if (meridiem === 'am' && hours === 12) hours = 0;
+  } else if (hours < 0 || hours > 23) {
+    return { error: 'Use 24-hour time (0–23) or add AM/PM.' };
   }
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(18, 0, 0, 0);
-  return tomorrow.toISOString();
+
+  const target = new Date();
+  if (day === 'tomorrow') {
+    target.setDate(target.getDate() + 1);
+  }
+  target.setHours(hours, minutes, 0, 0);
+
+  if (day === 'today' && target.getTime() <= Date.now()) {
+    return { error: 'That time has already passed today. Switch to Tomorrow or pick a later time.' };
+  }
+
+  return { iso: target.toISOString() };
+}
+
+function buildLocationName(fromLoc: string, toLoc: string): string {
+  const from = fromLoc.trim();
+  const to = toLoc.trim();
+  if (from && to) return `${from} → ${to}`;
+  return from || to;
 }
 
 export default function NewTaskScreen() {
@@ -88,8 +104,10 @@ export default function NewTaskScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [taskPrice, setTaskPrice] = useState('1500');
-  const [locationName, setLocationName] = useState('');
-  const [deadlineOption, setDeadlineOption] = useState<DeadlineOption>('2h');
+  const [fromLocation, setFromLocation] = useState('');
+  const [toLocation, setToLocation] = useState('');
+  const [deadlineTime, setDeadlineTime] = useState('');
+  const [deadlineDay, setDeadlineDay] = useState<DeadlineDay>('today');
   const [proofRequirement, setProofRequirement] = useState('Drop-off photo');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
@@ -97,6 +115,7 @@ export default function NewTaskScreen() {
   const numericFee = parsePriceInput(taskPrice);
   const displayFee =
     Number.isFinite(numericFee) && numericFee > 0 ? numericFee : 0;
+  const combinedLocation = buildLocationName(fromLocation, toLocation);
 
   const validateStep1 = (): boolean => {
     const t = title.trim();
@@ -124,10 +143,14 @@ export default function NewTaskScreen() {
   };
 
   const validateStep2 = (): boolean => {
-    const loc = locationName.trim();
     const pr = proofRequirement.trim();
-    if (loc.length < 2 || loc.length > 100) {
-      setErrorMsg('Enter a clear campus pickup and drop-off route.');
+    if (combinedLocation.length < 2 || combinedLocation.length > 100) {
+      setErrorMsg('Enter at least a pickup or drop-off location.');
+      return false;
+    }
+    const parsedTime = parseManualTime(deadlineTime, deadlineDay);
+    if (parsedTime.error) {
+      setErrorMsg(parsedTime.error);
       return false;
     }
     if (pr.length < 5 || pr.length > 200) {
@@ -165,14 +188,20 @@ export default function NewTaskScreen() {
     }
     if (!validateStep1() || !validateStep2()) return;
 
+    const parsedTime = parseManualTime(deadlineTime, deadlineDay);
+    if (parsedTime.error) {
+      setErrorMsg(parsedTime.error);
+      return;
+    }
+
     try {
       const res = await createTaskMutation.mutateAsync({
         title: title.trim(),
         description: description.trim(),
-        locationName: locationName.trim(),
+        locationName: combinedLocation,
         proofRequirement: proofRequirement.trim(),
         taskPrice: numericFee,
-        deadlineAt: resolveDeadlineIso(deadlineOption),
+        deadlineAt: parsedTime.iso,
       });
       triggerSuccessHaptic();
       setCreatedTaskId(res.task.id);
@@ -185,8 +214,9 @@ export default function NewTaskScreen() {
     }
   };
 
-  const deadlineLabel =
-    DEADLINE_OPTIONS.find((d) => d.key === deadlineOption)?.label ?? 'No deadline';
+  const deadlineLabel = deadlineTime.trim()
+    ? `${deadlineDay === 'tomorrow' ? 'Tomorrow ' : ''}${deadlineTime.trim().toUpperCase()}`
+    : 'No deadline';
 
   return (
     <KeyboardAvoidingView
@@ -224,19 +254,9 @@ export default function NewTaskScreen() {
           </View>
 
           <View style={styles.progressRow}>
-            <View style={[styles.seg, styles.segYellow]} />
-            <View
-              style={[
-                styles.seg,
-                step >= 2 ? styles.segAqua : styles.segDim,
-              ]}
-            />
-            <View
-              style={[
-                styles.seg,
-                step >= 3 ? styles.segAqua : styles.segDim,
-              ]}
-            />
+            <View style={[styles.seg, step >= 1 ? styles.segActive : styles.segDim]} />
+            <View style={[styles.seg, step >= 2 ? styles.segActive : styles.segDim]} />
+            <View style={[styles.seg, step >= 3 ? styles.segActive : styles.segDim]} />
           </View>
 
           <View style={styles.rewardRow}>
@@ -307,19 +327,17 @@ export default function NewTaskScreen() {
             </>
           ) : step === 2 ? (
             <>
-              <Text style={styles.sheetHeading}>Where, when & proof</Text>
-
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Campus route</Text>
-                <View style={styles.focusedRouteInput}>
-                  <MapPin size={17} color={RunnaColors.sky} />
+                <Text style={styles.fieldLabel}>From (optional)</Text>
+                <View style={styles.routeInputBox}>
+                  <MapPin size={16} color={RunnaColors.sky} />
                   <TextInput
-                    value={locationName}
+                    value={fromLocation}
                     onChangeText={(v) => {
-                      setLocationName(v);
+                      setFromLocation(v);
                       setErrorMsg(null);
                     }}
-                    placeholder="e.g. Main Gate → Moremi Hall Block B"
+                    placeholder="e.g. Moremi Hall (leave blank if N/A)"
                     placeholderTextColor={RunnaColors.muted}
                     style={styles.routeTextInput}
                   />
@@ -327,33 +345,63 @@ export default function NewTaskScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Deadline (optional)</Text>
-                <View style={styles.chipsWrap}>
-                  {DEADLINE_OPTIONS.map((d) => {
-                    const selected = deadlineOption === d.key;
-                    return (
-                      <Pressable
-                        key={d.key}
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setDeadlineOption(d.key);
-                        }}
-                        style={[
-                          styles.chip,
-                          selected && styles.chipSkyActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            selected && styles.chipTextWhite,
-                          ]}
+                <Text style={styles.fieldLabel}>To / location</Text>
+                <View style={styles.routeInputBox}>
+                  <MapPin size={16} color={RunnaColors.sky} />
+                  <TextInput
+                    value={toLocation}
+                    onChangeText={(v) => {
+                      setToLocation(v);
+                      setErrorMsg(null);
+                    }}
+                    placeholder="e.g. White House or SUB"
+                    placeholderTextColor={RunnaColors.muted}
+                    style={styles.routeTextInput}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Deadline time (optional)</Text>
+                <View style={styles.deadlineRow}>
+                  <View style={[styles.routeInputBox, styles.deadlineInputBox]}>
+                    <Clock size={16} color={RunnaColors.slate} />
+                    <TextInput
+                      value={deadlineTime}
+                      onChangeText={(v) => {
+                        setDeadlineTime(v);
+                        setErrorMsg(null);
+                      }}
+                      placeholder="e.g. 2:00 PM"
+                      placeholderTextColor={RunnaColors.muted}
+                      style={styles.routeTextInput}
+                    />
+                  </View>
+                  <View style={styles.dayToggle}>
+                    {(['today', 'tomorrow'] as const).map((d) => {
+                      const active = deadlineDay === d;
+                      return (
+                        <Pressable
+                          key={d}
+                          onPress={() => {
+                            triggerSelectionHaptic();
+                            setDeadlineDay(d);
+                            setErrorMsg(null);
+                          }}
+                          style={[styles.dayBtn, active && styles.dayBtnActive]}
                         >
-                          {d.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                          <Text
+                            style={[
+                              styles.dayBtnText,
+                              active && styles.dayBtnTextActive,
+                            ]}
+                          >
+                            {d === 'today' ? 'Today' : 'Tomorrow'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
 
@@ -400,11 +448,7 @@ export default function NewTaskScreen() {
             </>
           ) : (
             <>
-              <Text style={styles.sheetHeading}>Ready to post?</Text>
-              <Text style={styles.reviewSub}>
-                Here’s how verified OAU students will see your errand on the
-                campus feed:
-              </Text>
+              <Text style={styles.sheetHeading}>Preview</Text>
 
               <View style={styles.previewTile}>
                 <View style={styles.previewTop}>
@@ -418,9 +462,9 @@ export default function NewTaskScreen() {
                 <View style={styles.previewMetaRow}>
                   <MapPin size={14} color={RunnaColors.sky} />
                   <Text style={styles.previewMetaText} numberOfLines={1}>
-                    {locationName.trim()}
+                    {combinedLocation}
                   </Text>
-                  <Clock size={13} color={RunnaColors.coralText} />
+                  <Clock size={13} color={RunnaColors.slate} />
                   <Text style={styles.previewDeadlineText}>{deadlineLabel}</Text>
                 </View>
                 <View style={styles.previewDivider} />
@@ -443,13 +487,13 @@ export default function NewTaskScreen() {
       >
         {step === 1 ? (
           <Button
-            title="Continue to route & proof"
+            title="Continue"
             onPress={handleNext}
             style={styles.fullBtn}
           />
         ) : step === 2 ? (
           <Button
-            title={`Review & post · ${formatNaira(displayFee)}`}
+            title={`Preview · ${formatNaira(displayFee)}`}
             onPress={handleNext}
             style={styles.fullBtn}
           />
@@ -479,9 +523,9 @@ export default function NewTaskScreen() {
           <View style={styles.celebrateCircle}>
             <Check size={28} color={RunnaColors.sky} strokeWidth={3} />
           </View>
-          <Text style={styles.celebrateTitle}>Errand posted!</Text>
+          <Text style={styles.celebrateTitle}>Errand posted</Text>
           <Text style={styles.celebrateSub}>
-            Verified OAU students nearby can now see and claim your errand.
+            Verified OAU runners can now see and claim your errand.
           </Text>
           <Button
             title="View errand"
@@ -539,7 +583,7 @@ const styles = StyleSheet.create({
   stepLabel: {
     fontFamily: RunnaFonts.bodyMedium,
     fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: 'rgba(255, 255, 255, 0.9)',
   },
   progressRow: {
     flexDirection: 'row',
@@ -547,17 +591,14 @@ const styles = StyleSheet.create({
   },
   seg: {
     flex: 1,
-    height: 4,
+    height: 5,
     borderRadius: 99,
   },
-  segYellow: {
-    backgroundColor: RunnaColors.yellow,
-  },
-  segAqua: {
-    backgroundColor: RunnaColors.aqua,
+  segActive: {
+    backgroundColor: '#FFFFFF',
   },
   segDim: {
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
   },
   rewardRow: {
     flexDirection: 'row',
@@ -622,22 +663,58 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: RunnaColors.muted,
   },
-  focusedRouteInput: {
+  routeInputBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 48,
+    height: 46,
     borderRadius: RunnaRadii.md,
-    borderWidth: 1.5,
-    borderColor: RunnaColors.sky,
+    borderWidth: 1,
+    borderColor: RunnaColors.outline,
     paddingHorizontal: 14,
-    backgroundColor: RunnaColors.surface,
+    backgroundColor: RunnaColors.paper,
   },
   routeTextInput: {
     flex: 1,
     fontFamily: RunnaFonts.body,
-    fontSize: 15,
+    fontSize: 14.5,
     color: RunnaColors.ink,
+  },
+  deadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  deadlineInputBox: {
+    flex: 1,
+  },
+  dayToggle: {
+    flexDirection: 'row',
+    backgroundColor: RunnaColors.paper,
+    borderWidth: 1,
+    borderColor: RunnaColors.outline,
+    borderRadius: RunnaRadii.md,
+    padding: 3,
+    height: 46,
+    alignItems: 'center',
+  },
+  dayBtn: {
+    paddingHorizontal: 10,
+    height: 38,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayBtnActive: {
+    backgroundColor: RunnaColors.sky,
+  },
+  dayBtnText: {
+    fontFamily: RunnaFonts.bodySemiBold,
+    fontSize: 12.5,
+    color: RunnaColors.slate,
+  },
+  dayBtnTextActive: {
+    color: '#FFFFFF',
   },
   paperInput: {
     height: 46,
@@ -663,10 +740,6 @@ const styles = StyleSheet.create({
     borderColor: '#D5E4F0',
     backgroundColor: RunnaColors.surface,
   },
-  chipSkyActive: {
-    backgroundColor: RunnaColors.sky,
-    borderColor: RunnaColors.sky,
-  },
   chipSoftActive: {
     backgroundColor: RunnaColors.skySoft,
     borderColor: RunnaColors.sky,
@@ -676,17 +749,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: RunnaColors.slate,
   },
-  chipTextWhite: {
-    color: '#FFFFFF',
-  },
   chipTextSky: {
     color: RunnaColors.sky,
-  },
-  reviewSub: {
-    fontFamily: RunnaFonts.body,
-    fontSize: 14,
-    color: RunnaColors.muted,
-    lineHeight: 20,
   },
   previewTile: {
     backgroundColor: RunnaColors.paper,
@@ -709,15 +773,15 @@ const styles = StyleSheet.create({
     color: RunnaColors.ink,
   },
   previewPricePill: {
-    backgroundColor: RunnaColors.coralSoft,
-    paddingHorizontal: 10,
+    backgroundColor: '#FFF3E8',
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: RunnaRadii.full,
   },
   previewPriceText: {
     fontFamily: RunnaFonts.headingExtraBold,
     fontSize: 14.5,
-    color: RunnaColors.coralText,
+    color: '#EA580C',
     fontVariant: ['tabular-nums'],
   },
   previewMetaRow: {
@@ -732,9 +796,9 @@ const styles = StyleSheet.create({
     color: RunnaColors.slate,
   },
   previewDeadlineText: {
-    fontFamily: RunnaFonts.bodyBold,
+    fontFamily: RunnaFonts.bodySemiBold,
     fontSize: 12.5,
-    color: RunnaColors.coralText,
+    color: RunnaColors.slate,
   },
   previewDivider: {
     height: 1,
