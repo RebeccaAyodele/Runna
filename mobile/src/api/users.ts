@@ -14,3 +14,18 @@ export function getPublicProfile(
     }
   );
 }
+
+export function registerPushToken(token: string): Promise<void> {
+  return apiRequest<void>('/users/push-token', {
+    method: 'POST',
+    authenticated: true,
+    body: { token },
+  });
+}
+
+export function unregisterPushToken(): Promise<void> {
+  return apiRequest<void>('/users/push-token', {
+    method: 'DELETE',
+    authenticated: true,
+  });
+}

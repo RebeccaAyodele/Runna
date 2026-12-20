@@ -3,6 +3,9 @@
     "name": "Runna",
     "slug": "runna",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "runna",
@@ -11,13 +14,32 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.runna.oau",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "runna",
+              "host": "tasks"
+            },
+            {
+              "scheme": "https",
+              "host": "runna.app",
+              "pathPrefix": "/tasks"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "output": "server",
@@ -34,6 +56,8 @@
         }
       ],
       "expo-secure-store",
+      "expo-notifications",
+      "expo-updates",
       [
         "expo-image-picker",
         {
