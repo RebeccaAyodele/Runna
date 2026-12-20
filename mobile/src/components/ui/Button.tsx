@@ -5,11 +5,16 @@ import {
   Text,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import {
   RunnaColors,
   RunnaFonts,
-  RunnaRadii,
   RunnaShadows,
   RunnaSpacing,
 } from '@/constants/theme';
@@ -35,6 +40,12 @@ export function Button({
   style,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const containerStyle = [
     styles.base,
@@ -57,25 +68,37 @@ export function Button({
   };
 
   return (
-    <Pressable
-      onPress={handlePress}
-      disabled={isDisabled}
-      android_ripple={{
-        color: isLightSurface ? 'rgba(2, 132, 199, 0.12)' : 'rgba(255, 255, 255, 0.2)',
-      }}
-      style={({ pressed }) => [
-        ...containerStyle,
-        pressed && !isDisabled && styles.pressed,
-      ]}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={spinnerColor} />
-      ) : (
-        <Text style={textStyle}>{title}</Text>
-      )}
-    </Pressable>
+    <Animated.View style={animatedStyle}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!isDisabled && !reducedMotion) {
+            scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
+          }
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) {
+            scale.value = withSpring(1, { damping: 16, stiffness: 280 });
+          }
+        }}
+        disabled={isDisabled}
+        android_ripple={{
+          color: isLightSurface ? 'rgba(2, 132, 199, 0.12)' : 'rgba(255, 255, 255, 0.2)',
+        }}
+        style={({ pressed }) => [
+          ...containerStyle,
+          pressed && !isDisabled && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={spinnerColor} />
+        ) : (
+          <Text style={textStyle}>{title}</Text>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -111,8 +134,7 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
   text: {
     fontFamily: RunnaFonts.bodyBold,

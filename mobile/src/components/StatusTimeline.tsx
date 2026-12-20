@@ -1,15 +1,57 @@
-import { CircleAlert } from 'lucide-react-native';
-import { Fragment } from 'react';
+import { Check, CircleAlert } from 'lucide-react-native';
+import { Fragment, useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
-import {
-  RunnaColors,
-  RunnaFonts,
-  RunnaRadii,
-  RunnaSpacing,
-} from '@/constants/theme';
+import { RunnaColors, RunnaFonts } from '@/constants/theme';
 import type { TaskDto } from '@/types/api';
 import { STATUS_META, TASK_STAGES } from '@/utils/task-status';
+
+function ActiveStagePulse() {
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(0.45);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    scale.value = withRepeat(
+      withSequence(
+        withTiming(1.65, { duration: 950, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: 0 }),
+      ),
+      -1,
+      false,
+    );
+    opacity.value = withRepeat(
+      withSequence(
+        withTiming(0, { duration: 950, easing: Easing.out(Easing.quad) }),
+        withTiming(0.45, { duration: 0 }),
+      ),
+      -1,
+      false,
+    );
+  }, [opacity, reducedMotion, scale]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
+
+  return (
+    <View style={styles.activeDotWrap}>
+      <Animated.View style={[styles.pulseRing, pulseStyle]} />
+      <View style={[styles.dot, styles.dotCurrent]} />
+    </View>
+  );
+}
 
 export function StatusTimeline({ task }: { task: TaskDto }) {
   const activeIndex = TASK_STAGES.indexOf(task.status);
@@ -18,7 +60,7 @@ export function StatusTimeline({ task }: { task: TaskDto }) {
   if (isOffTrack) {
     const meta = STATUS_META[task.status];
     return (
-      <View style={styles.offTrackBanner}>
+      <View style={styles.offTrackRow}>
         <CircleAlert size={18} color={RunnaColors.danger} />
         <View style={styles.offTrackTextWrap}>
           <Text style={styles.offTrackTitle}>{meta.label}</Text>
@@ -31,6 +73,8 @@ export function StatusTimeline({ task }: { task: TaskDto }) {
   return (
     <View style={styles.stepperRow}>
       {TASK_STAGES.map((stage, index) => {
+        const isDone = index < activeIndex;
+        const isCurrent = index === activeIndex;
         const reached = index <= activeIndex;
         const isLast = index === TASK_STAGES.length - 1;
         const meta = STATUS_META[stage];
@@ -38,12 +82,15 @@ export function StatusTimeline({ task }: { task: TaskDto }) {
         return (
           <Fragment key={stage}>
             <View style={styles.stepCol}>
-              <View
-                style={[
-                  styles.dot,
-                  reached ? styles.dotReached : styles.dotPending,
-                ]}
-              />
+              {isDone ? (
+                <View style={[styles.dot, styles.dotDone]}>
+                  <Check size={10} color="#FFFFFF" strokeWidth={3} />
+                </View>
+              ) : isCurrent ? (
+                <ActiveStagePulse />
+              ) : (
+                <View style={[styles.dot, styles.dotPending]} />
+              )}
               <Text
                 style={[
                   styles.stepLabel,
@@ -76,17 +123,44 @@ const styles = StyleSheet.create({
   },
   stepCol: {
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+  },
+  activeDotWrap: {
+    width: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: RunnaColors.aqua,
   },
   dot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotDone: {
+    backgroundColor: RunnaColors.sky,
+  },
+  dotCurrent: {
     width: 14,
     height: 14,
     borderRadius: 7,
-  },
-  dotReached: {
-    backgroundColor: RunnaColors.aqua,
+    backgroundColor: RunnaColors.sky,
+    borderWidth: 2.5,
+    borderColor: '#E0F2FE',
   },
   dotPending: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginVertical: 3,
     backgroundColor: '#DDE7F0',
   },
   stepLabel: {
@@ -104,21 +178,17 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 2,
     backgroundColor: '#E5EEF5',
-    marginBottom: 18,
+    marginBottom: 20,
     marginHorizontal: 4,
   },
   connectorReached: {
-    backgroundColor: RunnaColors.aqua,
+    backgroundColor: RunnaColors.sky,
   },
-  offTrackBanner: {
+  offTrackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: RunnaSpacing.sm,
-    backgroundColor: RunnaColors.dangerSoft,
-    borderWidth: 1,
-    borderColor: RunnaColors.danger,
-    borderRadius: RunnaRadii.md,
-    padding: RunnaSpacing.md,
+    gap: 10,
+    paddingVertical: 4,
   },
   offTrackTextWrap: {
     flex: 1,
@@ -131,7 +201,7 @@ const styles = StyleSheet.create({
   },
   offTrackHint: {
     fontFamily: RunnaFonts.body,
-    fontSize: 13,
+    fontSize: 12.5,
     color: RunnaColors.slate,
   },
 });

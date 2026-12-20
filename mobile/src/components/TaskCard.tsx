@@ -1,5 +1,6 @@
 import { Clock, MapPin } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { StatusBadge } from '@/components/ui/Badge';
 import {
@@ -19,6 +20,7 @@ interface TaskCardProps {
   task: TaskDto;
   onPress: () => void;
   showStatus?: boolean;
+  index?: number;
 }
 
 export function isTaskUrgent(deadlineAt: string | null): boolean {
@@ -29,17 +31,25 @@ export function isTaskUrgent(deadlineAt: string | null): boolean {
   return diffMs > 0 && diffMs <= 2 * 60 * 60 * 1000;
 }
 
-export function TaskCard({ task, onPress, showStatus = false }: TaskCardProps) {
+export function TaskCard({
+  task,
+  onPress,
+  showStatus = false,
+  index = 0,
+}: TaskCardProps) {
   const urgent = isTaskUrgent(task.deadlineAt);
   const topPay = task.totalPrice >= 1500;
 
   return (
-    <Pressable
-      onPress={onPress}
-      android_ripple={{ color: 'rgba(2, 132, 199, 0.08)' }}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-      accessibilityRole="button"
+    <Animated.View
+      entering={FadeInDown.duration(260).delay(Math.min(index, 6) * 45)}
     >
+      <Pressable
+        onPress={onPress}
+        android_ripple={{ color: 'rgba(2, 132, 199, 0.08)' }}
+        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+        accessibilityRole="button"
+      >
       <View style={styles.topRow}>
         <Text style={styles.title} numberOfLines={2}>
           {task.title}
@@ -84,7 +94,8 @@ export function TaskCard({ task, onPress, showStatus = false }: TaskCardProps) {
           </Text>
         )}
       </View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -126,7 +137,7 @@ const styles = StyleSheet.create({
     backgroundColor: RunnaColors.skySoft,
   },
   pricePillWarm: {
-    backgroundColor: RunnaColors.coralSoft,
+    backgroundColor: '#FFF3E8',
   },
   priceText: {
     fontFamily: RunnaFonts.headingExtraBold,
@@ -137,7 +148,7 @@ const styles = StyleSheet.create({
     color: RunnaColors.sky,
   },
   priceTextWarm: {
-    color: RunnaColors.coralText,
+    color: '#EA580C',
   },
   bottomRow: {
     flexDirection: 'row',

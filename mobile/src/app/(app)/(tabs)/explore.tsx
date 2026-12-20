@@ -209,10 +209,11 @@ export default function ExploreScreen() {
               tintColor={RunnaColors.sky}
             />
           }
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <View style={styles.tilePad}>
               <TaskCard
                 task={item}
+                index={index}
                 onPress={() =>
                   router.push(`/(app)/tasks/${item.id}` as Href)
                 }
