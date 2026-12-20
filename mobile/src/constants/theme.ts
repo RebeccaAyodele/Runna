@@ -47,7 +47,7 @@ export const RunnaColors = {
   success: '#12B76A',
   successText: '#0E7A4A',
   successSoft: '#ECFDF3',
-  danger: '#BA1A1A',
+  danger: '#DC2626',
   dangerSoft: '#FEF2F2',
 } as const;
 

@@ -163,9 +163,11 @@ export default function TaskDetailScreen() {
   const hasOverflowActions = canCancel || canDispute;
 
   const handleShareLink = async () => {
+    const shareUrl = `https://runna.app/tasks/${task.id}`;
     try {
       await Share.share({
-        message: `Check out this OAU errand on Runna: ${task.title} (${formatNaira(task.totalPrice)}) — runna://tasks/${task.id}`,
+        message: `Check out this OAU errand on Runna: ${task.title} (${formatNaira(task.totalPrice)})\n${shareUrl}`,
+        url: shareUrl,
       });
     } catch {
       // User dismissed share sheet
@@ -377,21 +379,6 @@ export default function TaskDetailScreen() {
             disabled={isMutating || !isConnected}
             style={styles.fullBtn}
           />
-        ) : task.status === 'open' && isPoster ? (
-          <View style={styles.posterOpenDock}>
-            <View style={styles.posterOpenMeta}>
-              <Text style={styles.passiveDockTitle}>Open errand</Text>
-              <Text style={styles.passiveDockHint}>Waiting for a runner</Text>
-            </View>
-            <Button
-              title="Delete errand"
-              variant="danger"
-              onPress={() => setDeleteSheetOpen(true)}
-              loading={cancelMutation.isPending}
-              disabled={isMutating || !isConnected}
-              style={styles.deleteDockBtn}
-            />
-          </View>
         ) : task.status === 'claimed' && isDoer ? (
           <Button
             title="Start errand now"
@@ -489,29 +476,24 @@ export default function TaskDetailScreen() {
         </View>
       </BottomSheetModal>
 
-      {/* Overflow Actions Bottom Sheet (Cancel / Dispute) */}
+      {/* Overflow Actions Bottom Sheet (Delete / Dispute) */}
       <BottomSheetModal
         visible={menuSheetOpen}
         onClose={() => setMenuSheetOpen(false)}
       >
-        <Text style={styles.sheetTitle}>Errand options</Text>
         {canCancel ? (
           <Pressable
             onPress={() => {
               setMenuSheetOpen(false);
-              void runAction(() =>
-                cancelMutation.mutateAsync({ taskId: task.id })
-              );
+              void runAction(async () => {
+                await cancelMutation.mutateAsync({ taskId: task.id });
+                router.back();
+              });
             }}
             style={styles.sheetOptionRow}
           >
             <XCircle size={19} color={RunnaColors.danger} />
-            <View style={styles.sheetOptionTextCol}>
-              <Text style={styles.sheetOptionDanger}>Cancel this errand</Text>
-              <Text style={styles.sheetOptionSub}>
-                Removes this open errand from the campus feed
-              </Text>
-            </View>
+            <Text style={styles.sheetOptionDanger}>Delete this errand</Text>
           </Pressable>
         ) : null}
 
@@ -526,12 +508,7 @@ export default function TaskDetailScreen() {
             style={styles.sheetOptionRow}
           >
             <Flag size={19} color={RunnaColors.danger} />
-            <View style={styles.sheetOptionTextCol}>
-              <Text style={styles.sheetOptionDanger}>Report a dispute</Text>
-              <Text style={styles.sheetOptionSub}>
-                Flags this errand for Runna support review
-              </Text>
-            </View>
+            <Text style={styles.sheetOptionDanger}>Report a dispute</Text>
           </Pressable>
         ) : null}
 
@@ -924,9 +901,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: RunnaColors.dangerSoft,
-    borderRadius: 14,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
   },
   sheetOptionTextCol: {
     flex: 1,

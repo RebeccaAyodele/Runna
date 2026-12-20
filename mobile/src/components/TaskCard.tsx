@@ -37,9 +37,6 @@ export function TaskCard({
   showStatus = false,
   index = 0,
 }: TaskCardProps) {
-  const urgent = isTaskUrgent(task.deadlineAt);
-  const topPay = task.totalPrice >= 1500;
-
   return (
     <Animated.View
       entering={FadeInDown.duration(260).delay(Math.min(index, 6) * 45)}
@@ -54,18 +51,8 @@ export function TaskCard({
         <Text style={styles.title} numberOfLines={2}>
           {task.title}
         </Text>
-        <View
-          style={[
-            styles.pricePill,
-            topPay ? styles.pricePillWarm : styles.pricePillSky,
-          ]}
-        >
-          <Text
-            style={[
-              styles.priceText,
-              topPay ? styles.priceTextWarm : styles.priceTextSky,
-            ]}
-          >
+        <View style={styles.pricePill}>
+          <Text style={styles.priceText}>
             {formatNaira(task.totalPrice)}
           </Text>
         </View>
@@ -83,8 +70,8 @@ export function TaskCard({
           <StatusBadge status={task.status} />
         ) : task.deadlineAt ? (
           <View style={styles.timeWrap}>
-            {urgent ? <Clock size={13} color={RunnaColors.coralText} /> : null}
-            <Text style={[styles.timeText, urgent && styles.timeTextUrgent]}>
+            <Clock size={13} color={RunnaColors.muted} />
+            <Text style={styles.timeText}>
               {formatDeadline(task.deadlineAt)}
             </Text>
           </View>
@@ -132,23 +119,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RunnaRadii.full,
-  },
-  pricePillSky: {
     backgroundColor: RunnaColors.skySoft,
-  },
-  pricePillWarm: {
-    backgroundColor: '#FFF3E8',
   },
   priceText: {
     fontFamily: RunnaFonts.headingExtraBold,
     fontSize: 14.5,
     fontVariant: ['tabular-nums'],
-  },
-  priceTextSky: {
     color: RunnaColors.sky,
-  },
-  priceTextWarm: {
-    color: '#EA580C',
   },
   bottomRow: {
     flexDirection: 'row',
