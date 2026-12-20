@@ -47,7 +47,7 @@ async function runSeed() {
             status: 'open',
             posterId: demoUser.id,
             runnerId: null,
-            deadlineAt: hoursFromNow(0.9),
+            deadlineAt: hoursFromNow(1.5),
         },
         {
             title: 'Pick up waybill parcel at Main Gate',
@@ -58,7 +58,7 @@ async function runSeed() {
             status: 'open',
             posterId: demoUser.id,
             runnerId: null,
-            deadlineAt: hoursFromNow(4),
+            deadlineAt: hoursFromNow(24),
         },
         {
             title: 'Print & bind CHM 201 manual at Spider',
@@ -69,7 +69,7 @@ async function runSeed() {
             status: 'open',
             posterId: demoUser.id,
             runnerId: null,
-            deadlineAt: hoursFromNow(3),
+            deadlineAt: hoursFromNow(36),
         },
         {
             title: 'Queue & collect bursary receipt',
@@ -80,7 +80,7 @@ async function runSeed() {
             status: 'open',
             posterId: demoUser.id,
             runnerId: null,
-            deadlineAt: hoursFromNow(22),
+            deadlineAt: hoursFromNow(48),
         },
         {
             title: 'Collect stamped clearance slip from White House',
@@ -107,12 +107,23 @@ async function runSeed() {
     ];
 
     let insertedCount = 0;
+    let refreshedCount = 0;
     for (const item of seedTasks) {
         const exists = await pool.query(
-            'SELECT id FROM tasks WHERE title = $1 LIMIT 1;',
+            'SELECT id, status FROM tasks WHERE title = $1 LIMIT 1;',
             [item.title]
         );
-        if (exists.rows.length > 0) continue;
+        if (exists.rows.length > 0) {
+            const row = exists.rows[0] as { id: string; status: string };
+            if (item.status === 'open' && (row.status === 'open' || row.status === 'expired')) {
+                await pool.query(
+                    `UPDATE tasks SET status = 'open', deadline_at = $1, updated_at = NOW() WHERE id = $2;`,
+                    [item.deadlineAt, row.id]
+                );
+                refreshedCount += 1;
+            }
+            continue;
+        }
 
         await pool.query(
             `INSERT INTO tasks (
@@ -138,7 +149,7 @@ async function runSeed() {
         insertedCount += 1;
     }
 
-    console.log(`Seeded ${insertedCount} OAU errands (poster demo: ${demoUser.full_name}, primary: ${primaryUser.full_name}).`);
+    console.log(`Seeded ${insertedCount} new and refreshed ${refreshedCount} OAU errands (poster demo: ${demoUser.full_name}, primary: ${primaryUser.full_name}).`);
 }
 
 runSeed()
