@@ -13,6 +13,7 @@ import {
     formatTask,
 } from '../models/task.model.js';
 import { uploadImageToCloudinary } from '../services/upload.service.js';
+import { notifyUserPush } from '../utils/push.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -254,6 +255,12 @@ export const claimTaskHandler = async (req: AuthRequest, res: Response): Promise
             return;
         }
 
+        void notifyUserPush(task.poster.id, {
+            title: 'Your errand was claimed!',
+            body: `${req.user.fullName || 'An OAU runner'} claimed "${task.title}".`,
+            data: { taskId: id, url: `runna://tasks/${id}` },
+        });
+
         res.status(200).json({
             message: 'Task claimed successfully!',
             task: updatedTask
@@ -299,6 +306,11 @@ export const startTaskHandler = async (req: AuthRequest, res: Response): Promise
         }
 
         const updatedTask = await startTask(id, req.user.userId);
+        void notifyUserPush(task.poster.id, {
+            title: 'Runner is on the way',
+            body: `"${task.title}" is now in progress.`,
+            data: { taskId: id, url: `runna://tasks/${id}` },
+        });
         res.status(200).json({ message: 'Task started successfully!', task: updatedTask });
     } catch (error) {
         console.error('Error starting task:', error);
@@ -383,6 +395,12 @@ export const completeTaskHandler = async (req: AuthRequest, res: Response): Prom
             return;
         }
 
+        void notifyUserPush(updatedTask.poster.id, {
+            title: 'Proof uploaded — confirm errand',
+            body: `Review completion for "${updatedTask.title}".`,
+            data: { taskId: id, url: `runna://tasks/${id}` },
+        });
+
         res.status(200).json({
             message: 'Task marked as completed! Waiting for poster confirmation.',
             task: updatedTask
@@ -451,6 +469,14 @@ export const confirmTaskHandler = async (req: AuthRequest, res: Response): Promi
                 }
             });
             return;
+        }
+
+        if (updatedTask.doer?.id) {
+            void notifyUserPush(updatedTask.doer.id, {
+                title: 'Errand confirmed!',
+                body: `"${updatedTask.title}" was confirmed by the poster.`,
+                data: { taskId: id, url: `runna://tasks/${id}` },
+            });
         }
 
         res.status(200).json({
