@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { Avatar } from '@/components/Avatar';
 import { RouteTrack } from '@/components/RouteTrack';
 import { StatusTimeline } from '@/components/StatusTimeline';
@@ -77,6 +78,7 @@ export default function TaskDetailScreen() {
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [claimSheetOpen, setClaimSheetOpen] = useState(false);
+  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
 
   const taskQuery = useTaskDetail(id);
@@ -220,7 +222,27 @@ export default function TaskDetailScreen() {
           </View>
 
           <View style={styles.routeBox}>
-            <RouteTrack variant="onHero" />
+            {task.status === 'claimed' ||
+            task.status === 'in_progress' ||
+            task.status === 'completed' ||
+            task.status === 'confirmed' ? (
+              <View style={styles.pipStatusRow}>
+                <AnimatedPip
+                  size={66}
+                  variant={task.status === 'confirmed' ? 'celebrate' : 'hop'}
+                />
+                <View style={styles.pipStatusTextCol}>
+                  <Text style={styles.pipStatusTitle}>
+                    {STATUS_META[task.status].label}
+                  </Text>
+                  <Text style={styles.pipStatusHint}>
+                    {STATUS_META[task.status].hint}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <RouteTrack variant="onHero" />
+            )}
             <View style={styles.stopsRow}>
               <Text style={styles.stopText} numberOfLines={1}>
                 A · {stops.from}
@@ -336,6 +358,21 @@ export default function TaskDetailScreen() {
             disabled={isMutating || !isConnected}
             style={styles.fullBtn}
           />
+        ) : task.status === 'open' && isPoster ? (
+          <View style={styles.posterOpenDock}>
+            <View style={styles.posterOpenMeta}>
+              <Text style={styles.passiveDockTitle}>Open errand</Text>
+              <Text style={styles.passiveDockHint}>Waiting for a runner</Text>
+            </View>
+            <Button
+              title="Delete errand"
+              variant="danger"
+              onPress={() => setDeleteSheetOpen(true)}
+              loading={cancelMutation.isPending}
+              disabled={isMutating || !isConnected}
+              style={styles.deleteDockBtn}
+            />
+          </View>
         ) : task.status === 'claimed' && isDoer ? (
           <Button
             title="Start errand now"
@@ -485,6 +522,39 @@ export default function TaskDetailScreen() {
           onPress={() => setMenuSheetOpen(false)}
         />
       </BottomSheetModal>
+
+      {/* Delete Open Errand Confirmation Sheet */}
+      <BottomSheetModal
+        visible={deleteSheetOpen}
+        onClose={() => setDeleteSheetOpen(false)}
+      >
+        <Text style={styles.sheetTitle}>Delete this errand?</Text>
+        <Text style={styles.sheetOptionSub}>
+          This removes your open errand from the campus feed since no runner has
+          claimed it yet.
+        </Text>
+        <View style={styles.sheetButtons}>
+          <Button
+            title="Keep errand"
+            variant="outline"
+            onPress={() => setDeleteSheetOpen(false)}
+            style={styles.sheetCancelBtn}
+          />
+          <Button
+            title="Delete"
+            variant="danger"
+            onPress={() => {
+              setDeleteSheetOpen(false);
+              void runAction(async () => {
+                await cancelMutation.mutateAsync({ taskId: task.id });
+                router.back();
+              });
+            }}
+            loading={cancelMutation.isPending}
+            style={styles.sheetConfirmBtn}
+          />
+        </View>
+      </BottomSheetModal>
     </View>
   );
 }
@@ -587,7 +657,39 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    gap: 6,
+    gap: 8,
+  },
+  pipStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pipStatusTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  pipStatusTitle: {
+    fontFamily: RunnaFonts.heading,
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  pipStatusHint: {
+    fontFamily: RunnaFonts.body,
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.88)',
+  },
+  posterOpenDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  posterOpenMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  deleteDockBtn: {
+    paddingHorizontal: 18,
   },
   stopsRow: {
     flexDirection: 'row',

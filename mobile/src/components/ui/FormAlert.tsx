@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   RunnaColors,
   RunnaFonts,
-  RunnaRadii,
   RunnaSpacing,
 } from '@/constants/theme';
 
@@ -18,19 +17,16 @@ export function FormAlert({ message, tone = 'error' }: FormAlertProps) {
 
   const palette =
     tone === 'success'
-      ? { bg: RunnaColors.successSoft, fg: RunnaColors.success, Icon: CheckCircle2 }
+      ? { fg: RunnaColors.success, Icon: CheckCircle2 }
       : tone === 'info'
-        ? { bg: RunnaColors.blueSoft, fg: RunnaColors.blue, Icon: Info }
-        : { bg: RunnaColors.dangerSoft, fg: RunnaColors.danger, Icon: AlertCircle };
+        ? { fg: RunnaColors.sky, Icon: Info }
+        : { fg: RunnaColors.danger, Icon: AlertCircle };
 
   const Icon = palette.Icon;
 
   return (
-    <View
-      style={[styles.container, { backgroundColor: palette.bg, borderColor: palette.fg }]}
-      accessibilityRole="alert"
-    >
-      <Icon size={18} color={palette.fg} />
+    <View style={styles.container} accessibilityRole="alert">
+      <Icon size={17} color={palette.fg} />
       <Text style={[styles.text, { color: palette.fg }]}>{message}</Text>
     </View>
   );
@@ -41,10 +37,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: RunnaSpacing.sm,
-    paddingHorizontal: RunnaSpacing.md,
-    paddingVertical: RunnaSpacing.sm + 2,
-    borderRadius: RunnaRadii.md,
-    borderWidth: 1,
+    paddingVertical: 2,
   },
   text: {
     flex: 1,

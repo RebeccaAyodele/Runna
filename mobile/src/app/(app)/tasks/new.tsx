@@ -1,6 +1,6 @@
 import { type Href, useRouter } from 'expo-router';
-import { ArrowLeft, Check, Clock, MapPin, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { ArrowLeft, Clock, MapPin, Minus, Plus, X } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,10 +13,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { BottomSheetModal } from '@/components/ui/BottomSheetModal';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { TextField } from '@/components/ui/TextField';
+import { suggestOauLocations } from '@/constants/oau-locations';
 import {
   RunnaColors,
   RunnaFonts,
@@ -36,8 +38,6 @@ import {
   parsePriceInput,
 } from '@/utils/validation';
 
-type DeadlineDay = 'today' | 'tomorrow';
-
 const QUICK_FEES = [
   { value: '500', label: '₦500' },
   { value: '1000', label: '₦1k' },
@@ -46,45 +46,46 @@ const QUICK_FEES = [
 ];
 
 const PROOF_PRESETS = ['Receipt photo', 'Stamped slip', 'Drop-off photo'];
+const STEP_MINUTES = 30;
+const MIN_OFFSET_MINUTES = 30;
+const MAX_OFFSET_MINUTES = 72 * 60;
 
-function parseManualTime(raw: string, day: DeadlineDay): { iso?: string; error?: string } {
-  const trimmed = raw.trim();
-  if (!trimmed) return { iso: undefined };
+function roundUpToNextHalfHour(base: Date): Date {
+  const d = new Date(base.getTime());
+  const mins = d.getMinutes();
+  const add = mins < 30 ? 30 - mins : 60 - mins;
+  d.setMinutes(mins + add, 0, 0);
+  return d;
+}
 
-  const match = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(trimmed);
-  if (!match) {
-    return { error: 'Enter a time like 2:00 PM or 14:30.' };
-  }
+function formatDeadlineTarget(date: Date): string {
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
 
-  let hours = Number(match[1]);
-  const minutes = match[2] ? Number(match[2]) : 0;
-  const meridiem = match[3]?.toLowerCase();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  const isTomorrow =
+    date.getFullYear() === tomorrow.getFullYear() &&
+    date.getMonth() === tomorrow.getMonth() &&
+    date.getDate() === tomorrow.getDate();
 
-  if (minutes < 0 || minutes > 59) {
-    return { error: 'Minutes must be between 00 and 59.' };
-  }
+  const timeStr = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 
-  if (meridiem) {
-    if (hours < 1 || hours > 12) {
-      return { error: 'Use 1–12 with AM or PM (e.g. 2:00 PM).' };
-    }
-    if (meridiem === 'pm' && hours !== 12) hours += 12;
-    if (meridiem === 'am' && hours === 12) hours = 0;
-  } else if (hours < 0 || hours > 23) {
-    return { error: 'Use 24-hour time (0–23) or add AM/PM.' };
-  }
-
-  const target = new Date();
-  if (day === 'tomorrow') {
-    target.setDate(target.getDate() + 1);
-  }
-  target.setHours(hours, minutes, 0, 0);
-
-  if (day === 'today' && target.getTime() <= Date.now()) {
-    return { error: 'That time has already passed today. Switch to Tomorrow or pick a later time.' };
-  }
-
-  return { iso: target.toISOString() };
+  if (isToday) return `Today · ${timeStr}`;
+  if (isTomorrow) return `Tomorrow · ${timeStr}`;
+  const dayStr = date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  return `${dayStr} · ${timeStr}`;
 }
 
 function buildLocationName(fromLoc: string, toLoc: string): string {
@@ -106,8 +107,10 @@ export default function NewTaskScreen() {
   const [taskPrice, setTaskPrice] = useState('1500');
   const [fromLocation, setFromLocation] = useState('');
   const [toLocation, setToLocation] = useState('');
-  const [deadlineTime, setDeadlineTime] = useState('');
-  const [deadlineDay, setDeadlineDay] = useState<DeadlineDay>('today');
+  const [activeLocField, setActiveLocField] = useState<'from' | 'to' | null>(null);
+  const [hasDeadline, setHasDeadline] = useState(false);
+  const [deadlineBase] = useState<Date>(() => roundUpToNextHalfHour(new Date()));
+  const [deadlineOffsetMins, setDeadlineOffsetMins] = useState(120);
   const [proofRequirement, setProofRequirement] = useState('Drop-off photo');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
@@ -116,6 +119,31 @@ export default function NewTaskScreen() {
   const displayFee =
     Number.isFinite(numericFee) && numericFee > 0 ? numericFee : 0;
   const combinedLocation = buildLocationName(fromLocation, toLocation);
+
+  const fromSuggestions = useMemo(
+    () => (activeLocField === 'from' ? suggestOauLocations(fromLocation) : []),
+    [activeLocField, fromLocation],
+  );
+  const toSuggestions = useMemo(
+    () => (activeLocField === 'to' ? suggestOauLocations(toLocation) : []),
+    [activeLocField, toLocation],
+  );
+
+  const deadlineDate = useMemo(() => {
+    if (!hasDeadline) return null;
+    return new Date(deadlineBase.getTime() + deadlineOffsetMins * 60_000);
+  }, [hasDeadline, deadlineBase, deadlineOffsetMins]);
+
+  const deadlineLabel = deadlineDate
+    ? formatDeadlineTarget(deadlineDate)
+    : 'No deadline';
+
+  const adjustDeadline = (deltaMins: number) => {
+    triggerSelectionHaptic();
+    setDeadlineOffsetMins((prev) =>
+      Math.min(MAX_OFFSET_MINUTES, Math.max(MIN_OFFSET_MINUTES, prev + deltaMins)),
+    );
+  };
 
   const validateStep1 = (): boolean => {
     const t = title.trim();
@@ -146,11 +174,6 @@ export default function NewTaskScreen() {
     const pr = proofRequirement.trim();
     if (combinedLocation.length < 2 || combinedLocation.length > 100) {
       setErrorMsg('Enter at least a pickup or drop-off location.');
-      return false;
-    }
-    const parsedTime = parseManualTime(deadlineTime, deadlineDay);
-    if (parsedTime.error) {
-      setErrorMsg(parsedTime.error);
       return false;
     }
     if (pr.length < 5 || pr.length > 200) {
@@ -188,12 +211,6 @@ export default function NewTaskScreen() {
     }
     if (!validateStep1() || !validateStep2()) return;
 
-    const parsedTime = parseManualTime(deadlineTime, deadlineDay);
-    if (parsedTime.error) {
-      setErrorMsg(parsedTime.error);
-      return;
-    }
-
     try {
       const res = await createTaskMutation.mutateAsync({
         title: title.trim(),
@@ -201,7 +218,7 @@ export default function NewTaskScreen() {
         locationName: combinedLocation,
         proofRequirement: proofRequirement.trim(),
         taskPrice: numericFee,
-        deadlineAt: parsedTime.iso,
+        deadlineAt: deadlineDate ? deadlineDate.toISOString() : undefined,
       });
       triggerSuccessHaptic();
       setCreatedTaskId(res.task.id);
@@ -213,10 +230,6 @@ export default function NewTaskScreen() {
       );
     }
   };
-
-  const deadlineLabel = deadlineTime.trim()
-    ? `${deadlineDay === 'tomorrow' ? 'Tomorrow ' : ''}${deadlineTime.trim().toUpperCase()}`
-    : 'No deadline';
 
   return (
     <KeyboardAvoidingView
@@ -293,7 +306,6 @@ export default function NewTaskScreen() {
 
           {step === 1 ? (
             <>
-              <Text style={styles.sheetHeading}>What & reward</Text>
               <TextField
                 label="What do you need done?"
                 placeholder="e.g. Print & submit CSC 302 lab report"
@@ -333,15 +345,36 @@ export default function NewTaskScreen() {
                   <MapPin size={16} color={RunnaColors.sky} />
                   <TextInput
                     value={fromLocation}
+                    onFocus={() => setActiveLocField('from')}
+                    onBlur={() => setActiveLocField((cur) => (cur === 'from' ? null : cur))}
                     onChangeText={(v) => {
                       setFromLocation(v);
+                      setActiveLocField('from');
                       setErrorMsg(null);
                     }}
-                    placeholder="e.g. Moremi Hall (leave blank if N/A)"
+                    placeholder="Type a campus spot (optional)"
                     placeholderTextColor={RunnaColors.muted}
                     style={styles.routeTextInput}
                   />
                 </View>
+                {fromSuggestions.length > 0 ? (
+                  <View style={styles.suggestionsBox}>
+                    {fromSuggestions.map((loc) => (
+                      <Pressable
+                        key={loc}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setFromLocation(loc);
+                          setActiveLocField(null);
+                        }}
+                        style={styles.suggestionRow}
+                      >
+                        <MapPin size={14} color={RunnaColors.sky} />
+                        <Text style={styles.suggestionText}>{loc}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.fieldGroup}>
@@ -350,59 +383,93 @@ export default function NewTaskScreen() {
                   <MapPin size={16} color={RunnaColors.sky} />
                   <TextInput
                     value={toLocation}
+                    onFocus={() => setActiveLocField('to')}
+                    onBlur={() => setActiveLocField((cur) => (cur === 'to' ? null : cur))}
                     onChangeText={(v) => {
                       setToLocation(v);
+                      setActiveLocField('to');
                       setErrorMsg(null);
                     }}
-                    placeholder="e.g. White House or SUB"
+                    placeholder="Start typing OAU location…"
                     placeholderTextColor={RunnaColors.muted}
                     style={styles.routeTextInput}
                   />
                 </View>
+                {toSuggestions.length > 0 ? (
+                  <View style={styles.suggestionsBox}>
+                    {toSuggestions.map((loc) => (
+                      <Pressable
+                        key={loc}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setToLocation(loc);
+                          setActiveLocField(null);
+                        }}
+                        style={styles.suggestionRow}
+                      >
+                        <MapPin size={14} color={RunnaColors.sky} />
+                        <Text style={styles.suggestionText}>{loc}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Deadline time (optional)</Text>
-                <View style={styles.deadlineRow}>
-                  <View style={[styles.routeInputBox, styles.deadlineInputBox]}>
-                    <Clock size={16} color={RunnaColors.slate} />
-                    <TextInput
-                      value={deadlineTime}
-                      onChangeText={(v) => {
-                        setDeadlineTime(v);
-                        setErrorMsg(null);
-                      }}
-                      placeholder="e.g. 2:00 PM"
-                      placeholderTextColor={RunnaColors.muted}
-                      style={styles.routeTextInput}
-                    />
-                  </View>
-                  <View style={styles.dayToggle}>
-                    {(['today', 'tomorrow'] as const).map((d) => {
-                      const active = deadlineDay === d;
-                      return (
-                        <Pressable
-                          key={d}
-                          onPress={() => {
-                            triggerSelectionHaptic();
-                            setDeadlineDay(d);
-                            setErrorMsg(null);
-                          }}
-                          style={[styles.dayBtn, active && styles.dayBtnActive]}
-                        >
-                          <Text
-                            style={[
-                              styles.dayBtnText,
-                              active && styles.dayBtnTextActive,
-                            ]}
-                          >
-                            {d === 'today' ? 'Today' : 'Tomorrow'}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                <View style={styles.deadlineHeaderRow}>
+                  <Text style={styles.fieldLabel}>Deadline (optional)</Text>
+                  <Pressable
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setHasDeadline((prev) => !prev);
+                    }}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.deadlineToggleLink}>
+                      {hasDeadline ? 'Remove' : '+ Add deadline'}
+                    </Text>
+                  </Pressable>
                 </View>
+
+                {hasDeadline ? (
+                  <View style={styles.stepperCard}>
+                    <Pressable
+                      onPress={() => adjustDeadline(-STEP_MINUTES)}
+                      disabled={deadlineOffsetMins <= MIN_OFFSET_MINUTES}
+                      style={[
+                        styles.stepperBtn,
+                        deadlineOffsetMins <= MIN_OFFSET_MINUTES && styles.stepperBtnDisabled,
+                      ]}
+                      accessibilityLabel="Decrease deadline by 30 minutes"
+                    >
+                      <Minus size={18} color={RunnaColors.sky} />
+                    </Pressable>
+
+                    <View style={styles.stepperCenter}>
+                      <Clock size={15} color={RunnaColors.sky} />
+                      <Text style={styles.stepperValue}>{deadlineLabel}</Text>
+                    </View>
+
+                    <Pressable
+                      onPress={() => adjustDeadline(STEP_MINUTES)}
+                      disabled={deadlineOffsetMins >= MAX_OFFSET_MINUTES}
+                      style={[
+                        styles.stepperBtn,
+                        deadlineOffsetMins >= MAX_OFFSET_MINUTES && styles.stepperBtnDisabled,
+                      ]}
+                      accessibilityLabel="Increase deadline by 30 minutes"
+                    >
+                      <Plus size={18} color={RunnaColors.sky} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.noDeadlineBox}>
+                    <Clock size={15} color={RunnaColors.muted} />
+                    <Text style={styles.noDeadlineText}>
+                      No deadline — tap “+ Add deadline” to set a time
+                    </Text>
+                  </View>
+                )}
               </View>
 
               <View style={styles.fieldGroup}>
@@ -520,9 +587,7 @@ export default function NewTaskScreen() {
         }}
       >
         <View style={styles.celebrateWrap}>
-          <View style={styles.celebrateCircle}>
-            <Check size={28} color={RunnaColors.sky} strokeWidth={3} />
-          </View>
+          <AnimatedPip size={98} variant="celebrate" />
           <Text style={styles.celebrateTitle}>Errand posted</Text>
           <Text style={styles.celebrateSub}>
             Verified OAU runners can now see and claim your errand.
@@ -680,41 +745,86 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: RunnaColors.ink,
   },
-  deadlineRow: {
+  suggestionsBox: {
+    backgroundColor: RunnaColors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: RunnaColors.outline,
+    overflow: 'hidden',
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: RunnaColors.paper,
+  },
+  suggestionText: {
+    fontFamily: RunnaFonts.bodyMedium,
+    fontSize: 14,
+    color: RunnaColors.ink,
+  },
+  deadlineHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  deadlineToggleLink: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 13,
+    color: RunnaColors.sky,
+  },
+  stepperCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 50,
+    borderRadius: RunnaRadii.md,
+    borderWidth: 1,
+    borderColor: RunnaColors.outline,
+    backgroundColor: RunnaColors.paper,
+    paddingHorizontal: 8,
+  },
+  stepperBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: RunnaColors.surface,
+    borderWidth: 1,
+    borderColor: RunnaColors.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnDisabled: {
+    opacity: 0.4,
+  },
+  stepperCenter: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  deadlineInputBox: {
-    flex: 1,
+  stepperValue: {
+    fontFamily: RunnaFonts.bodyBold,
+    fontSize: 14.5,
+    color: RunnaColors.ink,
   },
-  dayToggle: {
+  noDeadlineBox: {
     flexDirection: 'row',
-    backgroundColor: RunnaColors.paper,
+    alignItems: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: RunnaRadii.md,
     borderWidth: 1,
     borderColor: RunnaColors.outline,
-    borderRadius: RunnaRadii.md,
-    padding: 3,
-    height: 46,
-    alignItems: 'center',
+    backgroundColor: RunnaColors.paper,
+    paddingHorizontal: 14,
   },
-  dayBtn: {
-    paddingHorizontal: 10,
-    height: 38,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayBtnActive: {
-    backgroundColor: RunnaColors.sky,
-  },
-  dayBtnText: {
-    fontFamily: RunnaFonts.bodySemiBold,
-    fontSize: 12.5,
-    color: RunnaColors.slate,
-  },
-  dayBtnTextActive: {
-    color: '#FFFFFF',
+  noDeadlineText: {
+    fontFamily: RunnaFonts.body,
+    fontSize: 13.5,
+    color: RunnaColors.muted,
   },
   paperInput: {
     height: 46,
@@ -828,14 +938,6 @@ const styles = StyleSheet.create({
   celebrateWrap: {
     alignItems: 'center',
     gap: 10,
-  },
-  celebrateCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: RunnaColors.skyPill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   celebrateTitle: {
     fontFamily: RunnaFonts.heading,

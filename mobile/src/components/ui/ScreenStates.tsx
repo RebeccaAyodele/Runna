@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { AnimatedPip } from '@/components/AnimatedPip';
 import { Button } from '@/components/ui/Button';
 import { RunnaColors, RunnaFonts, RunnaSpacing } from '@/constants/theme';
 
@@ -26,6 +27,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.center}>
+      <AnimatedPip size={86} variant="float" />
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {actionLabel && onAction ? (

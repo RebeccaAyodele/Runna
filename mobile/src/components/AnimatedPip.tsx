@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-export type PipAnimationVariant = 'float' | 'wave' | 'celebrate';
+export type PipAnimationVariant = 'float' | 'wave' | 'celebrate' | 'hop';
 
 interface AnimatedPipProps {
   source?: ImageProps['source'];
@@ -34,33 +34,47 @@ export function AnimatedPip({
 }: AnimatedPipProps) {
   const reducedMotion = useReducedMotion();
   const bodyY = useSharedValue(0);
+  const bodyTilt = useSharedValue(0);
   const armWave = useSharedValue(0);
   const shadowScale = useSharedValue(1);
 
   useEffect(() => {
     if (reducedMotion) return;
 
-    const bounceHeight = variant === 'celebrate' ? -8 : -5;
-    const bounceDur = variant === 'celebrate' ? 600 : 950;
+    const bounceHeight =
+      variant === 'hop' ? -13 : variant === 'celebrate' ? -8 : -5;
+    const bounceDur =
+      variant === 'hop' ? 380 : variant === 'celebrate' ? 600 : 950;
 
     bodyY.value = withRepeat(
       withSequence(
         withTiming(bounceHeight, {
           duration: bounceDur,
-          easing: Easing.inOut(Easing.ease),
+          easing: Easing.out(Easing.quad),
         }),
         withTiming(0, {
           duration: bounceDur,
-          easing: Easing.inOut(Easing.ease),
+          easing: Easing.in(Easing.quad),
         }),
       ),
       -1,
       false,
     );
 
+    if (variant === 'hop') {
+      bodyTilt.value = withRepeat(
+        withSequence(
+          withTiming(-5, { duration: 380, easing: Easing.inOut(Easing.ease) }),
+          withTiming(5, { duration: 380, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
+    }
+
     shadowScale.value = withRepeat(
       withSequence(
-        withTiming(0.88, {
+        withTiming(variant === 'hop' ? 0.72 : 0.88, {
           duration: bounceDur,
           easing: Easing.inOut(Easing.ease),
         }),
@@ -73,7 +87,7 @@ export function AnimatedPip({
       false,
     );
 
-    if (variant === 'wave' || variant === 'celebrate') {
+    if (variant === 'wave' || variant === 'celebrate' || variant === 'hop') {
       armWave.value = withRepeat(
         withSequence(
           withTiming(-14, { duration: 280, easing: Easing.inOut(Easing.ease) }),
@@ -85,10 +99,13 @@ export function AnimatedPip({
         false,
       );
     }
-  }, [armWave, bodyY, reducedMotion, shadowScale, variant]);
+  }, [armWave, bodyTilt, bodyY, reducedMotion, shadowScale, variant]);
 
   const bodyAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: bodyY.value }],
+    transform: [
+      { translateY: bodyY.value },
+      { rotate: `${bodyTilt.value}deg` },
+    ],
   }));
 
   const armAnimatedStyle = useAnimatedStyle(() => ({
